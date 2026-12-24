@@ -1,0 +1,5 @@
+import fs from 'fs'; const D = '/home/claude/vr/node_modules/iwer/lib/device/configs/hand/'; const o = {};
+const inv = m => { const r = Array(16).fill(0); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) r[j * 4 + i] = m[i * 4 + j]; for (let i = 0; i < 3; i++) r[12 + i] = -(r[i] * m[12] + r[4 + i] * m[13] + r[8 + i] * m[14]); r[15] = 1; return r; };
+const mul = (a, b) => { const r = Array(16).fill(0); for (let c = 0; c < 4; c++) for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) r[c * 4 + i] += a[k * 4 + i] * b[c * 4 + k]; return r; };
+for (const n of ['relaxed', 'pinch', 'point']) { const P = (await import(D + n + '.js'))[n + 'HandPose'], G = inv(P.gripOffsetMatrix); o[n] = Object.fromEntries(Object.entries(P.jointTransforms).map(([k, v]) => [k, mul(G, v.offsetMatrix).map(x => +x.toFixed(5))])); }
+fs.writeFileSync('site/data/poses.json', JSON.stringify(o)); console.log(Object.keys(o.relaxed).length, 'joints; index tip relative to grip', o.pinch['index-finger-tip'].slice(12, 15), 'thumb', o.pinch['thumb-tip'].slice(12, 15));

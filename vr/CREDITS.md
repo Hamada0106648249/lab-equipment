@@ -1,0 +1,18 @@
+# ITC virtual laboratory: credits
+
+The room, the instruments, the sounds, the texts and the program were made for this project. The calorimeter is a generic design and does not copy a commercial model.
+
+Parts made by others:
+
+| Part | Source | Licence |
+|---|---|---|
+| 3D engine | three.js 0.187.0, threejs.org | MIT (text at the top of `app.js`) |
+| Hand models | WebXR Input Profiles, Immersive Web group (generic-hand) | MIT |
+| Hand poses | Immersive Web Emulation Runtime, Meta | MIT |
+| Font | Inter, The Inter Project Authors, github.com/rsms/inter | SIL Open Font License 1.1 |
+| Voices | Synthetic speech made with the Kokoro-82M model | Apache 2.0 (model) |
+
+Science:
+
+- Reference values (bovine carbonic anhydrase II with 4-carboxybenzenesulfonamide, 25 °C): Myszka D.G. et al., "The ABRF-MIRG'02 study: assembly state, thermodynamic, and kinetic analysis of an enzyme/inhibitor interaction", J. Biomol. Tech. 2003, 14, 247-269. https://pmc.ncbi.nlm.nih.gov/articles/PMC2279960/
+- The traces are calculated with a one-site binding model (Wiseman isotherm, overflow cell) with instrument response and noise. They are not recorded data.
