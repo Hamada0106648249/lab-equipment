@@ -15,6 +15,7 @@ h1{font-size:20px;margin:0 0 8px}small{font-size:14px;font-weight:500;color:#5b6
 .ok{color:#17703a}.bad{color:#b3261e}
 #enter,#send{display:block;box-sizing:border-box;width:100%;text-align:center;text-decoration:none;margin:14px 0 0;padding:16px;border:0;border-radius:8px;background:#c4550c;color:#fff;font:600 20px system-ui,sans-serif;cursor:pointer}
 [hidden]{display:none!important}
+#enter:disabled{opacity:.5;cursor:default}
 #enter:focus-visible,#send:focus-visible{outline:3px solid #14212b;outline-offset:2px}
 p{margin:10px 0 0}
 </style>
@@ -32,11 +33,11 @@ p{margin:10px 0 0}
 <script>
 // Whatever goes wrong is written in the box above. This page must never be silently blank.
 var ready=false;
-function fail(t){var n=document.getElementById('note');n.textContent='Problem: '+t;n.className='bad'}
+function fail(t){if(window.told)return;var n=document.getElementById('note');n.textContent='Problem: '+t;n.className='bad'}
 addEventListener('error',function(e){var s=e.target&&(e.target.src||e.target.href);fail(e.message||'could not load '+s)},true);
 addEventListener('unhandledrejection',function(e){fail((e.reason&&e.reason.message)||String(e.reason))});
-setTimeout(function(){if(!ready)fail('the room did not start in 20 seconds. Reload once. If it repeats, send me a photo of this box.')},20000);
+setTimeout(function(){if(!window.ready)fail('the room did not start in 20 seconds. Reload once. If it repeats, send me a photo of this box.')},20000);
 </script>
-<script type="module" src="app.js?v=1"></script>
+<script type="module" src="app.js?v=2"></script>
 </body>
 </html>

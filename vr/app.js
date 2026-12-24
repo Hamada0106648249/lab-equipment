@@ -2,16 +2,31 @@
 // Everything loads from this folder. No outside address is contacted.
 import * as T from './lib/three.min.js';
 
-const VERSION = 1;
+const VERSION = 2;
 const $ = id => document.getElementById(id);
 const say = (id, text, ok) => { $(id).textContent = text; $(id).className = ok === undefined ? '' : ok ? 'ok' : 'bad'; };
+
+// ---------------------------------------------------------------- what this device can do
+const HELP = 'Here you can drag to look around and click the orange button. For VR, send this page to your headset.';
+const VRHELP = 'Press Enter VR. If the headset asks for permission, choose Allow.';
+let ready = false;
+$('ver').textContent = 'version ' + VERSION; $('enter').disabled = true;
+say('s-sec', isSecureContext ? 'yes' : 'no (VR needs https)', isSecureContext);
+// Meta's own page that opens an address in the headset's browser
+const offerSend = () => { $('send').href = 'https://www.oculus.com/open_url/?url=' + encodeURIComponent(location.origin + location.pathname); $('send').hidden = false; };
+if (!navigator.xr) { say('s-xr', 'not on this device'); offerSend(); }
+else navigator.xr.isSessionSupported('immersive-vr').then(yes => {
+  say('s-xr', yes ? 'ready' : 'not on this device', yes || undefined); $('enter').hidden = !yes; if (!yes) offerSend(); if (ready) $('note').textContent = yes ? VRHELP : HELP;
+}).catch(e => { say('s-xr', 'blocked', false); fail('this page is not allowed to start VR (' + e.name + ').'); });
 
 // ---------------------------------------------------------------- renderer
 let renderer;
 try {
   renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   say('s-gl', 'working', true);
-} catch (e) { say('s-gl', 'not available', false); throw e; }
+} catch (e) {
+  say('s-gl', 'turned off', false); fail('3D graphics are turned off in this browser, so the room cannot be shown here. It can still work on your Quest 3.'); window.told = true; throw e;
+}
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = T.ACESFilmicToneMapping;
@@ -392,21 +407,11 @@ function frame(now) {
   renderer.render(scene, camera);
   if (!ready) { window.ready = ready = true; $('note').textContent = $('enter').hidden ? HELP : VRHELP; }
 }
-const HELP = 'Here you can drag to look around and click the orange button. For VR, send this page to your headset.';
-const VRHELP = 'Put the headset on and press Enter VR.';
-let ready = false;
 draw(); renderer.setAnimationLoop(frame);
 
 // ---------------------------------------------------------------- VR
-$('ver').textContent = 'version ' + VERSION;
-say('s-sec', isSecureContext ? 'yes' : 'no (VR needs https)', isSecureContext);
 const session = { optionalFeatures: ['local-floor', 'bounded-floor', 'layers', 'hand-tracking'] };
-// Meta's own page that opens an address in the headset's browser
-const offerSend = () => { $('send').href = 'https://www.oculus.com/open_url/?url=' + encodeURIComponent(location.origin + location.pathname); $('send').hidden = false; };
-if (!navigator.xr) { say('s-xr', 'not on this device'); offerSend(); }
-else navigator.xr.isSessionSupported('immersive-vr').then(yes => {
-  say('s-xr', yes ? 'ready' : 'not on this device', yes || undefined); $('enter').hidden = !yes; if (!yes) offerSend(); if (ready) $('note').textContent = yes ? VRHELP : HELP;
-}).catch(e => { say('s-xr', 'blocked', false); fail('this page is not allowed to start VR (' + e.name + ').'); });
+$('enter').disabled = false;
 $('enter').onclick = () => navigator.xr.requestSession('immersive-vr', session).then(s => { $('note').textContent = 'VR is running.'; s.addEventListener('end', () => { $('note').textContent = 'VR ended. Press Enter VR to go back in.'; }); return renderer.xr.setSession(s); }).catch(e => fail('VR did not start: ' + e.name + ' ' + e.message));
 
 window.lab = { T, renderer, scene, camera, state, runs, BTN, sources };
