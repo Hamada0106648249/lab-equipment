@@ -2,6 +2,7 @@
 // The pieces are drawn together with the room; only a small table with their positions changes, so they cost almost no extra drawing work.
 import * as T from '../lib/three.min.js';
 import { U, Tag, canvasTexture, font } from './gfx.js';
+import { tr } from './i18n.js';
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), Q = () => new T.Quaternion(), UP = V(0, 1, 0), PI = Math.PI, clamp = T.MathUtils.clamp, hyp = Math.hypot;
 const a1 = V(), a2 = V(), a3 = V(), a4 = V(), a5 = V(), a6 = V(), b1 = Q(), b2 = Q(), b3 = Q(), EX = V(1, 0, 0), EY = V(0, 1, 0), EZ = V(0, 0, 1), AX = [V(), V(), V()];
 const ROUND = new Set(['bottle', 'flask', 'beaker', 'cylinder', 'cylg', 'washbottle', 'dish', 'pens', 'extinguisher']), TOGGLE = new Set(['tap', 'switch', 'knob', 'shower', 'eyewash', 'vortex']);
@@ -23,7 +24,10 @@ class Ground {
       }
     }
     this.next = next.slice(0, n); this.h = h.slice(0, n);
+    // height of the furniture and instruments in every square (without lamps and ceiling), a little widened
+    const top = new Float32Array(nx * nz), wide = this.top = new Float32Array(nx * nz); for (let e = 0; e < head.length; e++) for (let q = head[e]; q >= 0; q = next[q]) if (h[q] < 2.15 && h[q] > top[e]) top[e] = h[q]; for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) { const e = j * nx + i; let m = 0; for (const o of [-nx - 1, -nx, -nx + 1, -1, 0, 1, nx - 1, nx, nx + 1]) if (top[e + o] > m) m = top[e + o]; wide[e] = m; }
   }
+  high(x, z) { const i = Math.floor((x - this.x0) / this.s), j = Math.floor((z - this.z0) / this.s); return i < 0 || j < 0 || i >= this.nx || j >= this.nz ? 9 : this.top[j * this.nx + i]; }
   below(x, z, y) { const i = Math.floor((x - this.x0) / this.s), j = Math.floor((z - this.z0) / this.s); if (i < 0 || j < 0 || i >= this.nx || j >= this.nz) return 0; let b = 0; for (let e = this.head[j * this.nx + i]; e >= 0; e = this.next[e]) if (this.h[e] <= y && this.h[e] > b) b = this.h[e]; return b; }
 }
 
@@ -228,7 +232,7 @@ export class Props {
     for (const p of this.lit) { const w = act.has(p) && !p.hand ? .42 : 0; p.hot += (w - p.hot) * (1 - Math.exp(-dt * 14)); if (!w && p.hot < .01) { p.hot = 0; this.lit.delete(p); } this.write(p); }
     // name plate: always while exploring, otherwise the first few times
     const h = I.pointers.find(h => h.hit?.type === 'part'), p = h?.hit.part, x = this.app.explore, k = p && (p.kind === 'seat' ? 'stool' : p.kind); this.look = p && p === this.last ? (this.look || 0) + dt : 0; this.last = p; const show = p && this.look > (x ? .12 : .45) && (x || (this.count[k] || 0) < 2) && !h.prop; this.tag.m.visible = !!show;
-    if (show) { const w = h.kind === 'mouse' ? 'Click' : h.src?.hand ? 'Pinch' : 'Trigger', o = this.open(p); this.tag.set(NAMES[p.name] || p.name, { hinge: `${w}: ${o ? 'close' : 'open'}`, slide: `${w}: ${o ? 'close' : 'open'}`, free: `${w}: pick up`, press: `${w} or touch`, stool: `${w}: roll or spin`, swing: `${w} or touch` }[k], 'light'); const d = h.hit.dist; this.tag.m.position.copy(h.hit.point).addScaledVector(UP, .06 + .06 * d); this.tag.m.lookAt(I.head); this.tag.m.scale.setScalar(.36 * Math.max(.7, d)); }
+    if (show) { const w = tr(h.kind === 'mouse' ? 'Click' : h.src?.hand ? 'Pinch' : 'Trigger'), o = this.open(p), oc = o ? '{0}: close' : '{0}: open'; this.tag.set(tr(NAMES[p.name] || p.name), tr({ hinge: oc, slide: oc, free: '{0}: pick up', press: '{0} or touch', stool: '{0}: roll or spin', swing: '{0} or touch' }[k], w), 'light'); const d = h.hit.dist; this.tag.m.position.copy(h.hit.point).addScaledVector(UP, .06 + .06 * d); this.tag.m.lookAt(I.head); this.tag.m.scale.setScalar(.36 * Math.max(.7, d)); }
   }
   step(p, dt) {
     p.idle += dt; if (p.cool > 0) p.cool -= dt;
@@ -298,7 +302,7 @@ export class Props {
   }
 
   // ---- helpers
-  note(t, s, at) { this.msg ??= (() => { const g = new Tag(); this.app.scene.add(g.m); return g; })(); this.msg.set(t, s, 'go'); this.msg.m.visible = true; this.msg.m.position.copy(at).addScaledVector(UP, .2); this.msg.m.lookAt(this.app.input.head); this.msg.m.scale.setScalar(.34 * Math.max(.8, at.distanceTo(this.app.input.head))); clearTimeout(this.mt); this.mt = setTimeout(() => this.msg.m.visible = false, 4200); }
+  note(t, s, at) { this.msg ??= (() => { const g = new Tag(); this.app.scene.add(g.m); return g; })(); this.msg.set(tr(t), tr(s), 'go'); this.msg.m.visible = true; this.msg.m.position.copy(at).addScaledVector(UP, .2); this.msg.m.lookAt(this.app.input.head); this.msg.m.scale.setScalar(.34 * Math.max(.8, at.distanceTo(this.app.input.head))); clearTimeout(this.mt); this.mt = setTimeout(() => this.msg.m.visible = false, 4200); }
   sfx(n, v, at, r) { this.app.audio.sfx(n, v, at.clone ? at.clone() : at, r); }
   // everything back to its place
   tidy(quick) {

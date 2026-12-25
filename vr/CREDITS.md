@@ -12,7 +12,9 @@ Parts made by others:
 | Hand models | WebXR Input Profiles, Immersive Web group (generic-hand) | MIT |
 | Hand poses | Immersive Web Emulation Runtime, Meta | MIT |
 | Font | Inter, The Inter Project Authors, github.com/rsms/inter | SIL Open Font License 1.1 |
-| Voices | Synthetic speech made with the Kokoro-82M model | Apache 2.0 (model) |
+| Arabic font | IBM Plex Sans Arabic, IBM Corp., github.com/IBM/plex | SIL Open Font License 1.1 |
+| English voices | Computer-generated speech, made with the Kokoro-82M model | Apache 2.0 (model) |
+| Arabic voices | Computer-generated speech, made with the Supertonic 3 model of Supertone Inc. | OpenRAIL-M (model), MIT (program) |
 
 Science:
 

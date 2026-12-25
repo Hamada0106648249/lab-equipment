@@ -66,12 +66,15 @@ export class Input {
     }
   }
 
+  // the window that is open in front of the student; while the tutor explains, the other screens do not react
+  get front() { const M = this.app.menu, Q = this.app.tutor; return M?.mesh.visible ? M : Q?.live && Q.mesh.visible ? Q : null; }
+  shuts(n) { const f = this.front; return !!f && f === this.app.tutor && n !== f; }
   // ---- what is the pointer aiming at
   cast(p) {
-    let best = null; const see = (d, h) => { if (!best || d < best.dist) best = { dist: d, ...h }; };
-    for (const n of this.panels) {
+    let best = null; const see = (d, h) => { if (!best || d < best.dist) best = { dist: d, ...h }; }, front = this.front;      // a window in front comes first: the ray reaches it past a monitor or a bottle
+    for (const n of this.panels) { if (this.shuts(n)) continue;
       if (!n.live || !n.mesh.visible || !n.shown?.() && n.shown) continue; n.mesh.updateWorldMatrix(true, false); m2.copy(n.mesh.matrixWorld).invert(); v1.copy(p.o).applyMatrix4(m2); v2.copy(p.d).transformDirection(m2); if (v2.z >= -1e-4 || v1.z <= 0) continue; const t = -v1.z / v2.z, x = v1.x + v2.x * t, y = v1.y + v2.y * t;
-      if (Math.abs(x) <= n.wm / 2 && Math.abs(y) <= n.hm / 2) see(t, { type: 'panel', panel: n, u: x / n.wm + .5, v: y / n.hm + .5, point: v3.copy(p.o).addScaledVector(p.d, t).clone() });
+      if (Math.abs(x) <= n.wm / 2 && Math.abs(y) <= n.hm / 2) { const h = { type: 'panel', panel: n, u: x / n.wm + .5, v: y / n.hm + .5, point: v3.copy(p.o).addScaledVector(p.d, t).clone() }; if (n === front) return { dist: t, front: true, ...h }; see(t, h); }
     }
     const sph = (list, type, grow) => { let b = null; for (const g of list) { v1.copy(g.pos()).sub(p.o); const t = v1.dot(p.d); if (t < .02) continue; const perp = Math.sqrt(Math.max(0, v1.lengthSq() - t * t)), R = g.r + grow * t; if (perp < R && (!b || perp / R < b.s)) b = { s: perp / R, dist: Math.max(.03, t - g.r * .5), type, item: g, point: g.pos().clone() }; } return b; };
     const a = sph(this.targets(), 'target', p.kind === 'mouse' ? .012 : .02); if (a && (!best || a.dist < best.dist + .25)) best = a;
@@ -83,7 +86,7 @@ export class Input {
   }
   select(p) {
     this.app.audio?.unlock(); const h = p.hit, R = this.app.props; this.app.onSelect?.(p, h); if (p.prop) { if (p.kind === 'mouse') R.drop(p); return; }
-    if (R && p.kind === 'xr' && !p.held && h?.type !== 'target') { const n = R.nearest(p.pinch.position, p); if (n) return R.take(n, p, false); }
+    if (R && p.kind === 'xr' && !p.held && h?.type !== 'target' && !h?.front) { const n = R.nearest(p.pinch.position, p); if (n) return R.take(n, p, false); }
     if (!h) return; if (h.type === 'part' || h.also) return R.take((h.also || h).part, p, true);
     if (h.type === 'panel') { const b = h.panel.at(h.u, h.v); if (b) { p.pulse(.5, 30); this.app.audio?.sfx('click', .5); h.panel.press(b); } }
     else if (h.type === 'target') { if (!h.item.hold) { p.pulse(.6, 40); h.item.fire(p); } else p.holding = h.item; }
@@ -99,7 +102,7 @@ export class Input {
     for (const p of this.pointers) {
       if (p.kind === 'xr') { p.ray.updateWorldMatrix(true, false); p.o.setFromMatrixPosition(p.ray.matrixWorld); p.d.set(0, 0, -1).transformDirection(p.ray.matrixWorld); this.pose(p, dt); }
       else { this.rc.setFromCamera(this.mouseXY, app.camera); p.o.copy(this.rc.ray.origin); p.d.copy(this.rc.ray.direction); p.palm.position.set(.2, -.15, -.52).applyQuaternion(this.headQ).add(this.head); p.palm.quaternion.setFromAxisAngle(v1.set(1, 0, 0), Math.PI / 2 - .2).premultiply(q1.setFromAxisAngle(UP, app.camera.rotation.y)); p.pinch.position.copy(p.palm.position).addScaledVector(UP, .03); p.pinch.quaternion.copy(p.palm.quaternion); p.tipOn = false; }
-      const h = p.hit = this.cast(p); const over = h?.type === 'panel' ? h.panel.at(h.u, h.v) : null; for (const n of this.panels) if (n.hoverBy === p && n !== h?.panel) { n.hoverBy = null; n.hover(null); } if (h?.type === 'panel') { h.panel.hoverBy = p; if (h.panel.hover(over?.id ?? null) && over) p.pulse(.12, 12); }
+      const h = p.hit = this.cast(p), at = h?.type === 'panel' ? h.panel : null, over = at ? at.at(h.u, h.v) : null, id = over?.id ?? null; if (p.scr !== at || p.scrId !== id) { const old = p.scr; p.scr = at; p.scrId = id; if (old && old !== at) this.glow(old); if (at && this.glow(at, p) && over) p.pulse(.12, 12); }
       if (p.lastItem !== (h?.item || h?.pad || h?.part)) { p.lastItem = h?.item || h?.pad || h?.part; if (p.lastItem) p.pulse(.15, 14); }
       const useful = h && (h.type !== 'panel' || true); p.dot.visible = !!useful && p.kind === 'xr' && !(h.type === 'target') && !p.prop; if (useful) { p.dot.position.copy(h.point).addScaledVector(p.d, -.006); p.dot.lookAt(this.head); p.dot.scale.setScalar(Math.max(.7, h.dist)); }
       if (p.beam) { p.beam.visible = p.active && !p.poke && !p.prop; p.beam.position.copy(p.o).addScaledVector(p.d, .05); p.beam.quaternion.setFromUnitVectors(v1.set(0, 0, -1), p.d); p.beam.scale.set(1, 1, Math.max(.02, (h ? h.dist : .55) - .05)); p.beam.material.opacity = h ? .6 : .16; }
@@ -108,11 +111,13 @@ export class Input {
     }
     document.body.style.cursor = !xr && this.mouse.hit && (this.mouse.hit.type !== 'panel' || this.mouse.hit.panel.at(this.mouse.hit.u, this.mouse.hit.v)) ? 'pointer' : 'default';
   }
+  // two hands can point at one screen: the button under the hand that moved last lights up. A screen is drawn again only when this changes
+  glow(n, p) { const q = p?.scrId != null ? p : this.pointers.find(q => q.scr === n && q.scrId != null); return n.hover(q ? q.scrId : null); }
   // fingertip on a screen button, or hand (or held tool) brought close to a target
   touch(p, dt) {
     p.poke = false; if (!p.tipOn) return;
     for (const n of this.panels) {
-      if (!n.live || !n.mesh.visible) continue; m2.copy(n.mesh.matrixWorld).invert(); v1.copy(p.tip).applyMatrix4(m2); if (Math.abs(v1.x) > n.wm / 2 || Math.abs(v1.y) > n.hm / 2 || v1.z < -.06 || v1.z > .1) { if (p.poking === n) p.poking = null; continue; } p.poke = true;
+      if (!n.live || !n.mesh.visible || this.shuts(n)) continue; m2.copy(n.mesh.matrixWorld).invert(); v1.copy(p.tip).applyMatrix4(m2); if (Math.abs(v1.x) > n.wm / 2 || Math.abs(v1.y) > n.hm / 2 || v1.z < -.06 || v1.z > .1) { if (p.poking === n) p.poking = null; continue; } p.poke = true;
       if (p.poking !== n && v1.z < .004) { p.poking = n; const b = n.at(v1.x / n.wm + .5, v1.y / n.hm + .5); if (b) { p.pulse(.6, 35); this.app.audio?.sfx('click', .5); n.press(b); } } else if (p.poking === n && v1.z > .018) p.poking = null;
     }
     if (p.prop) return; let best = null; for (const g of this.targets()) { if (g.hold && !p.down) continue; const ref = p.held?.tipWorld ? p.held.tipWorld(v2) : g.kind === 'press' ? v2.copy(p.tip) : v2.copy(p.pinch.position), d = ref.distanceTo(g.touchPos ? g.touchPos() : g.pos()); if (d < (g.kind === 'press' ? .022 : .055) + (p.held ? .015 : 0) && (!best || d < best.d)) best = { d, g }; }
