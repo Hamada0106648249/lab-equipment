@@ -57,7 +57,7 @@ def lights():
     area(-.18,1.526,-2.47,4.3,.022,9,(1,.95,.88)); area(-4.0,1.484,.0,.022,2.8,6.5,(1,.95,.88))             # under-shelf bars
     a=area(4.9,1.75,-.3,2.6,1.7,95,(.80,.90,1.0),(-1,-.25,0)); 
     s=bpy.data.lights.new('sun','SUN'); s.energy=5.2; s.angle=math.radians(1.0); s.color=(1,.90,.76); o=bpy.data.objects.new('sun',s); e=math.radians(37); o.rotation_euler=b3(-math.cos(e)*.985,-math.sin(e),math.cos(e)*.17).to_track_quat('-Z','Y').to_euler(); sc.collection.objects.link(o)
-    area(-3.8,1.87,-2.0,.55,.03,2.2,(.95,.98,1)); area(3.32,2.15,-2.18,.4,.04,2.4,(1,.97,.92)); area(-.5,1.6,3.93,1.9,1.1,4.0,(.93,.97,1),(0,0,-1))
+    area(-3.6,1.87,-2.22,.03,.55,2.2,(.95,.98,1)); area(3.25,2.53,5.1,1.12,.52,24,(1,.97,.93)); area(3.32,2.15,-2.18,.4,.04,2.4,(1,.97,.92)); area(-.5,1.6,3.93,1.9,1.1,4.0,(.93,.97,1),(0,0,-1))
 def camera(pos,look,fov=72,w=1100,h=680):
     sc=bpy.context.scene; c=bpy.data.cameras.new('c'); o=bpy.data.objects.new('c',c); o.location=b3(*pos); o.rotation_euler=(b3(*look)-b3(*pos)).to_track_quat('-Z','Y').to_euler(); c.angle=math.radians(fov); c.clip_start=.02; sc.collection.objects.link(o); sc.camera=o; sc.render.resolution_x=w; sc.render.resolution_y=h; sc.render.resolution_percentage=100
 VIEWS=dict(entrance=((3.1,1.65,3.25),(-1.1,1.12,-1.0),78),itc=((-.12,1.6,-.95),(-.12,1.27,-2.3),78),prep=((-2.62,1.6,.32),(-4.2,1.1,.3),80),south=((-1.9,1.65,-1.2),(1.2,1.15,3.6),80),close=((-.25,1.5,-1.42),(-.5,1.2,-2.1),52),closeprep=((-3.05,1.45,.35),(-3.95,.98,.15),62))
@@ -80,3 +80,24 @@ def place_movable(parts,only=None):
     for n in {p['g'][4:] for p in parts if p['g'].startswith('dyn:')}:
         if n not in H: continue
         o=mesh_object('d_'+n,[p for p in parts if p['g']=='dyn:'+n]); x,y,z,ry,rx=H[n]; o.matrix_world=Matrix(( (1,0,0,x),(0,0,-1,-z),(0,1,0,y),(0,0,0,1) ))@Matrix.Rotation(ry,4,'Y')@Matrix.Rotation(rx,4,'X')
+
+# ---- moving parts
+def rot(ax,a):
+    ax=np.array(ax,float); K=np.array([[0,-ax[2],ax[1]],[ax[2],0,-ax[0]],[-ax[1],ax[0],0]]); return np.eye(3)+math.sin(a)*K+(1-math.cos(a))*K@K
+def posed(p,slide=1.0,hinge=.8):
+    # copy of a part as it is when its drawer or door is open
+    q=dict(p); i=p['pt']; v,n=p['v'],p['n']
+    while i:
+        m=geo.PMETA[i]
+        if m['kind']=='slide': v=v+np.array(m['axis'])*(m['rng'][1]*slide)
+        elif m['kind']=='hinge': R=rot(m['axis'],m['rng'][1]*hinge); c=np.array(m['piv']); v=(v-c)@R.T+c; n=n@R.T
+        i=m.get('on') or m['parent']
+    q['v'],q['n']=v,n; return q
+def edged(p):
+    # front of a drawer or cupboard: the face is lit as it is when closed, the narrow edges as they are when open
+    q=dict(p); o=posed(p); m=geo.PMETA[p['pt']]; z=np.array([math.sin(m['ry']),0,math.cos(m['ry'])]); k=(p['n']@z>.5)[:,None]; q['v']=np.where(k,p['v'],o['v']); q['n']=np.where(k,p['n'],o['n']); return q
+def lamps(mode):
+    # full light for the stored pictures; "off" = ceiling lamps of the laboratory switched off
+    for l in bpy.data.lights:
+        if l.type=='AREA' and abs(l.energy-16.5)<.01: l.energy=34 if mode=='on' else 0
+        elif l.type=='AREA' and l.energy<10 and l.size_y+l.size>2.5: l.energy*=1.5

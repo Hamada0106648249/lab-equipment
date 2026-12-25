@@ -133,12 +133,12 @@ export const STEPS = [
 
 // Extra spoken lines
 export const LINES = {
-  welcome: 'Welcome to the calorimetry lab. Today you will measure how tightly a small sulfonamide inhibitor binds to its enzyme target, carbonic anhydrase two. The method is isothermal titration calorimetry, or I T C. You will prepare the samples, load the instrument, run the titration, and interpret the result yourself.',
+  welcome: 'Welcome to the Bioinformatika calorimetry lab. Today you will measure how tightly a small sulfonamide inhibitor binds to its enzyme target, carbonic anhydrase two. The method is isothermal titration calorimetry, or I T C. You will prepare the samples, load the instrument, run the titration, and interpret the result yourself.',
   choose: 'Choose how you want to work. For your first visit, start with the guided experiment.',
   go: 'Go to the glowing marker on the floor.',
   practice: 'Practice mode. Nobody will stop you. You can make a wrong choice, or skip a step, and you will see the effect in your own data.',
   assess: 'Assessment mode. There are no hints. Your choices, and your answers, are scored.',
-  explore: 'Take your time, and look around. Point at any equipment to read what it is and what it does.',
+  explore: 'Take your time, and look around. Point at any equipment to read what it is and what it does. You can also open the doors and drawers, pick things up, roll the stools, turn on the tap, and switch the lamps.',
   plan_low: 'With such a low c value, the curve will be shallow, and the stoichiometry will not be reliable. Increase the enzyme concentration.',
   plan_high: 'With such a high c value, the curve becomes a sharp step, and the K D cannot be measured. Lower the enzyme concentration.',
   plan_ratio: 'This ligand is too dilute to saturate the enzyme. Use about ten times the enzyme concentration.',
@@ -279,7 +279,7 @@ export const EQUIPMENT = {
   fridge: ['Laboratory refrigerator, 4 °C', 'Stores enzymes, buffers and dialysis.'],
   hood: ['Fume hood', 'Protects you from solvent vapours.'],
   balance: ['Analytical balance', 'Weighs the inhibitor to 0.1 mg.'],
-  microscope: ['Microscope', 'Shows particles or crystals in a sample.'],
+  microscope: ['Microscope', 'Look into the eyepieces. Turn the knobs at the side to focus.'],
   hotplate: ['Magnetic stirrer and hotplate', 'Stirs and warms solutions.'],
   hplc: ['HPLC system', 'Separates mixtures and checks the purity of the ligand.'],
   sink: ['Sink and purified water', 'Wash glassware here. Never pour solvents down the sink.'],

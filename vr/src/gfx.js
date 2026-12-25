@@ -1,12 +1,17 @@
 // Surfaces, geometry loader and small drawing helpers.
 import * as T from '../lib/three.min.js';
 
-export const U = { env: { value: null }, sh: { value: Array.from({ length: 9 }, () => new T.Vector3()) }, expo: { value: 1 }, time: { value: 0 } };
+export const U = { parts: { value: null }, lamp: { value: 1 }, env: { value: null }, sh: { value: Array.from({ length: 9 }, () => new T.Vector3()) }, expo: { value: 1 }, time: { value: 0 } };
 const VERT = /* glsl */`
 #include <common>
 #include <skinning_pars_vertex>
 attribute vec4 aCol; attribute vec2 aUv, aUv1;
 centroid varying vec4 vCol; centroid varying vec2 vUv, vUv1; centroid varying vec3 vN; varying vec3 vW;
+#ifdef PARTS
+  // every vertex of a door, drawer, stool or bottle knows the number of its part; the position of the part is read from a small table
+  attribute vec2 aPart; uniform highp sampler2D parts; varying float vHot;
+  vec3 turn(vec4 q, vec3 v){ return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+#endif
 void main(){
   #include <beginnormal_vertex>
   #include <skinbase_vertex>
@@ -17,7 +22,12 @@ void main(){
   #ifdef USE_INSTANCING
     p = instanceMatrix * p; n = mat3(instanceMatrix) * n;
   #endif
-  p = modelMatrix * p; vW = p.xyz; vN = mat3(modelMatrix) * n; vUv = aUv; vUv1 = aUv1;
+  p = modelMatrix * p; vN = mat3(modelMatrix) * n; vUv = aUv; vUv1 = aUv1;
+  #ifdef PARTS
+    int id = int(aPart.x + .5); vec4 pq = texelFetch(parts, ivec2(0, id), 0), po = texelFetch(parts, ivec2(1, id), 0); p.xyz = turn(pq, p.xyz) + po.xyz;
+    if (aPart.y > .5 && dot(pq.xyz, pq.xyz) + dot(po.xyz, po.xyz) < 1e-9) p.xyz = vec3(0., -9., 0.);   // the inside of a closed drawer: not drawn vN = turn(pq, vN); vHot = po.w;
+  #endif
+  vW = p.xyz;
   #ifdef VCOL
     vCol = vec4(aCol.rgb * aCol.rgb, aCol.a);
   #else
@@ -29,7 +39,10 @@ void main(){
   gl_Position = projectionMatrix * viewMatrix * p;
 }`;
 const FRAG = /* glsl */`
-uniform samplerCube env; uniform sampler2D lm, map; uniform vec3 sh[9]; uniform vec3 tint, glow; uniform float lmScale, expo, rough, alpha, occl;
+uniform samplerCube env; uniform sampler2D lm, map; uniform vec3 sh[9]; uniform vec3 tint, glow; uniform float lmScale, expo, rough, alpha, occl, lamp;
+#ifdef PARTS
+  varying float vHot;
+#endif
 centroid varying vec4 vCol; centroid varying vec2 vUv, vUv1; centroid varying vec3 vN; varying vec3 vW;
 vec3 irradiance(vec3 n){ return max(vec3(0.), sh[0] + sh[1]*n.y + sh[2]*n.z + sh[3]*n.x + sh[4]*n.x*n.y + sh[5]*n.y*n.z + sh[6]*(3.*n.z*n.z-1.) + sh[7]*n.x*n.z + sh[8]*(n.x*n.x-n.y*n.y)); }
 void main(){
@@ -38,37 +51,49 @@ void main(){
     vec4 t = texture2D(map, vUv); c.rgb *= t.rgb;
   #endif
   #ifdef UNLIT
+    #ifdef PACK
+      c.rgb *= mix(lamp, 1., step(.5, c.a));   // ceiling lamps can be switched off
+    #endif
     gl_FragColor = vec4(c.rgb, alpha);
     #include <colorspace_fragment>
   #else
-    vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
+    vec3 N = normalize(vN);
+    #ifdef DOUBLE_SIDED
+      if (!gl_FrontFacing) N = -N;
+    #endif
     vec3 V = normalize(cameraPosition - vW); float nv = clamp(dot(N, V), 0., 1.);
     // thin curved edges would sparkle in the headset: make them rougher where the direction changes quickly on screen
-    vec3 dn = max(abs(dFdx(N)), abs(dFdy(N))); float r = min(1., max(c.a * rough, .04) + max(max(dn.x, dn.y), dn.z));
+    #ifdef PACK
+      float mt = step(.5, c.a), ra = c.a * (255. / 127.) - mt * (128. / 127.);   // metal is marked in the roughness value
+    #elif defined(METAL)
+      const float mt = 1.; float ra = c.a;
+    #else
+      const float mt = 0.; float ra = c.a;
+    #endif
+    vec3 dn = max(abs(dFdx(N)), abs(dFdy(N))); float r = min(1., max(ra * rough, .04) + max(max(dn.x, dn.y), dn.z)); vec3 lit = glow;
+    #ifdef PARTS
+      lit += vHot * vec3(.95, .42, .10);
+    #endif
     #ifdef LM
       vec3 irr = texture2D(lm, vUv1).rgb * lmScale;
     #else
       vec3 irr = irradiance(N) * occl;
     #endif
-    vec3 e = min(textureLod(env, reflect(-V, N), sqrt(r) * 7.2).rgb, vec3(7.)); float f5 = pow(1. - nv, 5.);
+    vec3 e = min(textureLod(env, reflect(-V, N), sqrt(r) * 7.2).rgb, vec3(7.)); float q = 1. - nv, q2 = q * q, f5 = q2 * q2 * q;
     #ifdef GLASS
       // thin clear wall: a reflection layer over a lightly coloured body (mixed as finished colours, because blending happens after encoding)
       float F = .045 + .955 * f5, L = max(1., max(e.r, max(e.g, e.b))), wr = clamp(F * L, 0., .92), wb = alpha * (1. - wr) * (1. + 1.6 * f5);
       gl_FragColor = vec4((e / L * .9) * expo, 1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
-      vec3 cr = gl_FragColor.rgb; gl_FragColor = vec4(irr * tint * expo + glow, 1.);
+      vec3 cr = gl_FragColor.rgb; gl_FragColor = vec4(irr * tint * expo + lit * .5, 1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       gl_FragColor = vec4(cr * wr + gl_FragColor.rgb * wb, clamp(wr + wb, 0., 1.));
     #else
-      #ifdef METAL
-        vec3 F0 = c.rgb, dif = vec3(0.);
-      #else
-        vec3 F0 = vec3(.04), dif = c.rgb;
-      #endif
+      vec3 F0 = mix(vec3(.04), c.rgb, mt), dif = c.rgb * (1. - mt);
       vec3 F = F0 + (max(vec3(1. - r), F0) - F0) * f5; float occ = clamp(dot(irr, vec3(.36)) * 1.25 + .06, 0., 1.);
-      vec3 col = dif * irr + e * F * occ; col += glow * (.22 + 1.2 * pow(1. - nv, 2.2));
+      vec3 col = dif * irr + e * F * occ; col += lit * (.22 + 1.2 * q2);
       gl_FragColor = vec4(col * expo, 1.);
       #ifdef FADE
         gl_FragColor.a = vUv.x;
@@ -79,9 +104,9 @@ void main(){
   #endif
 }`;
 export function mat(o = {}) {
-  const d = {}; if (o.lm) d.LM = 1; if (o.map) d.MAP = 1; if (o.metal) d.METAL = 1; if (o.glass) d.GLASS = 1; if (o.unlit) d.UNLIT = 1; if (o.vcol !== false) d.VCOL = 1; if (o.fade) d.FADE = 1;
+  const d = {}; if (o.lm) d.LM = 1; if (o.map) d.MAP = 1; if (o.metal) d.METAL = 1; if (o.glass) d.GLASS = 1; if (o.unlit) d.UNLIT = 1; if (o.vcol !== false) d.VCOL = 1; if (o.fade) d.FADE = 1; if (o.pack) d.PACK = 1; if (o.parts) d.PARTS = 1;
   const m = new T.ShaderMaterial({ defines: d, vertexShader: VERT, fragmentShader: FRAG, side: o.side ?? T.FrontSide, transparent: !!(o.glass || o.transparent || o.fade), depthWrite: !(o.glass || o.transparent),
-    uniforms: { env: U.env, sh: U.sh, expo: U.expo, lm: { value: o.lm || null }, map: { value: o.map || null }, lmScale: { value: o.lmScale || 1 }, tint: { value: new T.Color(o.color ?? 0xffffff) }, glow: { value: new T.Color(0, 0, 0) }, rough: { value: o.rough ?? 1 }, alpha: { value: o.alpha ?? (o.glass ? .1 : 1) }, occl: { value: o.occl ?? 1 } } });
+    uniforms: { parts: U.parts, lamp: U.lamp, env: U.env, sh: U.sh, expo: U.expo, lm: { value: o.lm || null }, map: { value: o.map || null }, lmScale: { value: o.lmScale || 1 }, tint: { value: new T.Color(o.color ?? 0xffffff) }, glow: { value: new T.Color(0, 0, 0) }, rough: { value: o.rough ?? 1 }, alpha: { value: o.alpha ?? (o.glass ? .1 : 1) }, occl: { value: o.occl ?? 1 } } });
   if (o.glass) { m.blending = T.CustomBlending; m.blendSrc = T.OneFactor; m.blendDst = T.OneMinusSrcAlphaFactor; m.premultipliedAlpha = true; }
   return m;
 }
@@ -93,8 +118,9 @@ export function geo(g, color = 0xffffff, rough = .45) {
 export const mesh = (g, m, p, parent) => { const o = new T.Mesh(g, m); if (p) o.position.set(...p); parent?.add(o); return o; };
 
 // ---- data file ---------------------------------------------------------------------------------------------
+export const REV = '?v=4';                                       // new data files are never mixed with old ones
 export async function loadPack(url, onBytes) {
-  const r = await fetch(url); if (!r.ok) throw new Error('could not load ' + url);
+  const r = await fetch(url + REV); if (!r.ok) throw new Error('could not load ' + url);
   const rd = r.body.getReader(), parts = []; let n = 0; for (; ;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; onBytes?.(n); }
   const buf = await new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const L = new DataView(buf).getUint32(0, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, L))), base = 4 + L + (4 - (4 + L) % 4) % 4;
@@ -103,13 +129,16 @@ export async function loadPack(url, onBytes) {
   const geom = p => {
     const g = new T.BufferGeometry(), P = un16(p.pos, 3), Q = new Uint16Array(p.pos.n * 4); for (let i = 0; i < p.pos.n; i++) { Q[i * 4] = P[i * 3]; Q[i * 4 + 1] = P[i * 3 + 1]; Q[i * 4 + 2] = P[i * 3 + 2]; }
     g.setAttribute('position', new T.BufferAttribute(Q, 4, true)); g.setAttribute('normal', new T.BufferAttribute(new Int8Array(buf, base + p.nor.o, p.nor.n * 4), 4, true)); g.setAttribute('aCol', new T.BufferAttribute(u8(p.col.o, p.col.n * 4), 4, true));
-    if (p.uv1) g.setAttribute('aUv1', new T.BufferAttribute(un16(p.uv1, 2), 2, true)); if (p.uv) g.setAttribute('aUv', new T.BufferAttribute(new Float32Array(buf.slice(base + p.uv.o, base + p.uv.o + p.uv.n * 8)), 2));
+    if (p.uv1) g.setAttribute('aUv1', new T.BufferAttribute(un16(p.uv1, 2), 2, true)); if (p.uvn) g.setAttribute('aUv', new T.BufferAttribute(un16(p.uvn, 2), 2, true)); if (p.part) { const I = un16(p.part, 1), A = new Uint16Array(I.length * 2); for (let i = 0; i < I.length; i++) { A[i * 2] = I[i] & 32767; A[i * 2 + 1] = I[i] >> 15; } g.setAttribute('aPart', new T.BufferAttribute(A, 2)); } if (p.uv) g.setAttribute('aUv', new T.BufferAttribute(new Float32Array(buf.slice(base + p.uv.o, base + p.uv.o + p.uv.n * 8)), 2));
     const I = p.idx, hi = u8(I.o + 0, I.n), md = u8(I.o + I.n, I.n), lo = u8(I.o + 2 * I.n, I.n), ix = p.pos.n < 65536 ? new Uint16Array(I.n) : new Uint32Array(I.n); let v = 0; for (let i = 0; i < I.n; i++) { let d = hi[i] << 16 | md[i] << 8 | lo[i]; d = d & 1 ? -(d + 1 >> 1) : d >> 1; v += d; ix[i] = v; }
     g.setIndex(new T.BufferAttribute(ix, 1)); g.boundingSphere = new T.Sphere(new T.Vector3(.5, .5, .5), .9); return g;
   };
   return { J, geom, bytes: (o, k) => u8(o, k) };
 }
-export const image = (url, srgb = true, mip = true) => new Promise((ok, no) => new T.TextureLoader().load(url, t => { t.flipY = false; t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.anisotropy = 4; t.generateMipmaps = mip; t.minFilter = mip ? T.LinearMipmapLinearFilter : T.LinearFilter; ok(t); }, undefined, () => no(new Error('could not load ' + url))));
+export const image = (url, srgb = true, mip = true) => new Promise((ok, no) => new T.TextureLoader().load(url + REV, t => { t.flipY = false; t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; t.anisotropy = 4; t.generateMipmaps = mip; t.minFilter = mip ? T.LinearMipmapLinearFilter : T.LinearFilter; ok(t); }, undefined, () => no(new Error('could not load ' + url))));
+
+// the same, but unpacked in the background, for pictures that are loaded while the headset is running
+export const imageLater = async url => { const r = await fetch(url + REV); if (!r.ok) throw new Error('could not load ' + url); const b = await createImageBitmap(await r.blob(), { imageOrientation: 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), t = new T.Texture(b); t.flipY = false; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.needsUpdate = true; return t; };
 
 // ---- text and canvas helpers ----------------------------------------------------------------------------------
 export const FONT = 'Inter, system-ui, Roboto, sans-serif';
@@ -118,6 +147,12 @@ export const canvasTexture = (w, h, mip = true) => { const c = document.createEl
 export function wrapText(x, text, X, Y, W, LH, max = 99) { let line = '', y = Y, n = 0; for (const word of String(text).split(' ')) { const t = line ? line + ' ' + word : word; if (x.measureText(t).width > W && line) { if (++n >= max) { x.fillText(line + '...', X, y); return y + LH; } x.fillText(line, X, y); line = word; y += LH; } else line = t; } if (line) { x.fillText(line, X, y); y += LH; } return y; }
 export const lines = (x, text, W) => { let n = 1, l = ''; for (const w of String(text).split(' ')) { const t = l ? l + ' ' + w : w; if (x.measureText(t).width > W && l) { n++; l = w; } else l = t; } return n; };
 export const rr = (x, a, b, w, h, r, fill, stroke, lw = 2) => { x.beginPath(); x.roundRect(a, b, w, h, r); if (fill) { x.fillStyle = fill; x.fill(); } if (stroke) { x.strokeStyle = stroke; x.lineWidth = lw; x.stroke(); } };
+// the Bioinformatika logos, taken from the label sheet: 'wide' with the name, 'icon' only the head
+export const brand = { img: null };
+const CROP = { wide: [20, 1009, 860, 332], icon: [17, 840, 126, 140] };
+export const logo = (x, kind, X, Y, W) => { const [a, b, w, h] = CROP[kind]; if (brand.img) { x.globalCompositeOperation = 'multiply'; x.drawImage(brand.img, a, b, w, h, X, Y, W, W * h / w); x.globalCompositeOperation = 'source-over'; } return W * h / w; };
+export const badge = (x, X, Y, r) => { x.beginPath(); x.arc(X, Y, r, 0, 7); x.fillStyle = '#fff'; x.fill(); const w = r * 1.22; logo(x, 'icon', X - w / 2 - r * .04, Y - w * .555, w); };   // round white badge for dark title bars
+export const plate = (x, X, Y, W, p = 14) => { const h = W * 332 / 860; rr(x, X, Y, W + 2 * p, h + 1.4 * p, 16, '#fff'); logo(x, 'wide', X + p, Y + .7 * p, W); };
 export const font = (x, size, weight = 500) => { x.font = `${weight} ${size}px ${FONT}`; };
 
 // Flat screen or board with buttons. Coordinates are pixels of its canvas.

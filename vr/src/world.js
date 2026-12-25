@@ -1,25 +1,38 @@
 // Loads the baked laboratory and builds the movable objects.
 import * as T from '../lib/three.min.js';
-import { mat, mesh, geo, loadPack, image, canvasTexture, U, C } from './gfx.js';
+import { mat, mesh, geo, loadPack, image, imageLater, REV, canvasTexture, U, C, brand } from './gfx.js';
 
 export class World {
   constructor(app) { this.app = app; this.M = {}; this.tools = {}; }
   async load(progress) {
-    const { app } = this, tex = {}, names = ['posters', 'labels', 't_floor', 't_ceiling', 't_wood', 't_bench', 'lm_room', 'lm_furn', 'lm_inst']; let done = 0, pk = 0; const tell = () => progress((pk * .5 + done / names.length * .5));
+    const { app } = this, tex = {}, names = ['posters', 'labels', 't_floor', 't_ceiling', 't_wood', 't_bench', 'lm_room', 'lm_furn', 'lm_inst', 'lm_mov']; let done = 0, pk = 0; const tell = () => progress((pk * .5 + done / names.length * .5));
     const [P] = await Promise.all([loadPack('data/lab.pack', n => { pk = Math.min(1, n / app.packSize); tell(); }), ...names.map(async n => { tex[n] = await image(`data/${n}.webp`); if (n[0] === 't') tex[n].wrapS = tex[n].wrapT = T.RepeatWrapping; done++; tell(); })]);
-    this.tex = tex; const { J, geom, bytes } = P; for (const [k, v] of Object.entries(J.marks)) this.M[k] = { p: new T.Vector3(v[0], v[1], v[2]), ry: v[3] || 0 };
-    // reflections of this very room
-    const e = J.env, B = bytes(e.o, e.w * e.h * 4), H = new Uint16Array(e.w * e.h * 4), one = T.DataUtils.toHalfFloat(1); for (let i = 0; i < e.w * e.h; i++) { const s = 2 ** (B[i * 4 + 3] - 128) / 255; for (let c = 0; c < 3; c++) H[i * 4 + c] = T.DataUtils.toHalfFloat(Math.min(60, B[i * 4 + c] * s)); H[i * 4 + 3] = one; }
-    const eq = new T.DataTexture(H, e.w, e.h, T.RGBAFormat, T.HalfFloatType); eq.mapping = T.EquirectangularReflectionMapping; eq.magFilter = T.LinearFilter; eq.minFilter = T.LinearMipmapLinearFilter; eq.generateMipmaps = true; eq.needsUpdate = true;   // the cube copies these settings: without them every surface would reflect like a mirror
-    const cube = new T.WebGLCubeRenderTarget(256, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }); cube.fromEquirectangularTexture(app.renderer, eq); eq.dispose(); U.env.value = cube.texture; J.sh.forEach((c, i) => U.sh.value[i].fromArray(c));
+    this.tex = tex; brand.img = tex.labels.image; const { J, geom, bytes } = P; for (const [k, v] of Object.entries(J.marks)) this.M[k] = { p: new T.Vector3(v[0], v[1], v[2]), ry: v[3] || 0 };
+    this.day = { ...this.surround(J, bytes), lm: J.lm, tex: Object.fromEntries(['room', 'furn', 'inst', 'mov'].map(k => [k, tex['lm_' + k]])) }; U.env.value = this.day.env; this.day.sh.forEach((c, i) => U.sh.value[i].fromArray(c));
     const [fx, fy, fz, fs] = J.frame, S = this.statics = new T.Group(); app.scene.add(S);
+    this.partData = J.parts; this.frame = J.frame; this.solidGeoms = []; this.lit = []; this.cuts = [];
     for (const p of J.statics) {
-      const lm = p.lm ? tex['lm_' + p.lm] : null, o = { lm, lmScale: p.lm ? J.lm[p.lm] : 1 }; let m;
-      if (p.cls === 'solid') m = mat(o); else if (p.cls === 'metal') m = mat({ ...o, metal: true }); else if (['posters', 'labels'].includes(p.cls)) m = mat({ ...o, map: tex[p.cls] }); else if (p.cls === 'glow') m = mat({ unlit: true });
-      else if (p.cls === 'glowlabel') m = mat({ unlit: true, map: tex.labels }); else if (p.cls === 'glass') m = mat({ glass: true, vcol: false, color: 0xdff2f4, alpha: .05, rough: .05, side: T.DoubleSide }); else if (p.cls === 'sky') m = mat({ unlit: true, map: this.sky() }); else if (p.cls === 'frostpane' || p.cls === 'frost') m = this.frost(p.cls === 'frostpane'); else m = mat({ ...o, map: tex['t_' + p.cls] });
-      const g = mesh(geom(p), m, [fx, fy, fz], S); g.scale.setScalar(fs); g.frustumCulled = false; g.matrixAutoUpdate = false; g.updateMatrix(); g.renderOrder = p.cls === 'glass' ? 5 : { inst: 1, furn: 2, room: 3 }[p.lm] ?? 4;   // near things first, walls last: less work for the headset g.name = (p.lm || 'x') + '_' + p.cls;
+      const o = { lm: p.lm ? tex['lm_' + p.lm] : null, lmScale: p.lm ? J.lm[p.lm] : 1, parts: !!p.part }; let m;
+      if (p.cls === 'pack') m = mat({ ...o, pack: true }); else if (p.cls === 'posters' || p.cls === 'labels') m = mat({ ...o, map: tex[p.cls] }); else if (p.cls === 'glow') m = mat({ unlit: true, map: tex.labels, pack: true });
+      else if (p.cls === 'glass') m = mat({ glass: true, vcol: false, parts: true, color: 0xdff2f4, alpha: .05, rough: .05, side: T.DoubleSide }); else if (p.cls === 'sky') m = mat({ unlit: true, map: this.sky() }); else if (p.cls === 'frostpane' || p.cls === 'frost') m = this.frost(p.cls === 'frostpane'); else m = mat({ ...o, map: tex['t_' + p.cls] });
+      const G = geom(p), g = mesh(G, m, [fx, fy, fz], S); if (p.cut) this.cuts.push([G, ...p.cut, G.index.count]); if (p.lm) this.lit.push([p.lm, m]); if (p.lm && p.lm !== 'mov' && ['pack', 'floor', 'bench'].includes(p.cls)) this.solidGeoms.push(G);
+      g.scale.setScalar(fs); g.frustumCulled = false; g.matrixAutoUpdate = false; g.updateMatrix(); g.renderOrder = p.cls === 'glass' ? 5 : { mov: 0, inst: 1, furn: 2, room: /floor|ceil/.test(p.cls) ? 3.5 : 3 }[p.lm] ?? 4; g.name = (p.lm || 'x') + '_' + p.cls;   // near things first, walls last: less work for the headset
     }
     this.parts = J.nodes; this.geom = geom; this.cache = {};
+  }
+  // reflection picture and soft light of the room
+  surround(J, bytes) {
+    const e = J.env, B = bytes(e.o, e.w * e.h * 4), H = new Uint16Array(e.w * e.h * 4), one = T.DataUtils.toHalfFloat(1); for (let i = 0; i < e.w * e.h; i++) { const s = 2 ** (B[i * 4 + 3] - 128) / 255; for (let c = 0; c < 3; c++) H[i * 4 + c] = T.DataUtils.toHalfFloat(Math.min(60, B[i * 4 + c] * s)); H[i * 4 + 3] = one; }
+    const eq = new T.DataTexture(H, e.w, e.h, T.RGBAFormat, T.HalfFloatType); eq.mapping = T.EquirectangularReflectionMapping; eq.magFilter = T.LinearFilter; eq.minFilter = T.LinearMipmapLinearFilter; eq.generateMipmaps = true; eq.needsUpdate = true;   // the cube copies these settings: without them every surface would reflect like a mirror
+    const cube = new T.WebGLCubeRenderTarget(256, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }), r = this.app.renderer, xr = r.xr.enabled; r.xr.enabled = false; const old = r.getRenderTarget(); cube.fromEquirectangularTexture(r, eq); r.setRenderTarget(old); r.xr.enabled = xr; eq.dispose(); return { env: cube.texture, sh: J.sh };
+  }
+  // the insides of closed drawers and the corridor behind the wall are not drawn while nobody can see them
+  hide(inside, hall) { const k = hall ? 3 : inside ? 2 : 1; if (k !== this.shown) { this.shown = k; for (const c of this.cuts) c[0].setDrawRange(0, c[k]); } }
+  prefetchNight() { for (const f of ['off.pack', ...['room', 'furn', 'inst', 'mov'].map(n => `lm_off_${n}.webp`)]) fetch(`data/${f}${REV}`, { priority: 'low' }).then(r => r.blob()).catch(() => { }); }
+  // ceiling lamps on or off: the light of the dark room is loaded when it is needed for the first time
+  async lamps(on) {
+    this.want = on; if (!on && !this.night) { const names = ['room', 'furn', 'inst', 'mov']; try { const [P, ...t] = await Promise.all([loadPack('data/off.pack'), ...names.map(n => imageLater(`data/lm_off_${n}.webp`))]); for (const x of t) { this.app.renderer.initTexture(x); await new Promise(r => setTimeout(r, 30)); } this.night = { ...this.surround(P.J, P.bytes), lm: P.J.lm, tex: Object.fromEntries(names.map((n, i) => [n, t[i]])) }; } catch (e) { console.warn('lamps', e); return; } }
+    const S = this.want ? this.day : this.night; if (!S) return; for (const [g, m] of this.lit) { m.uniforms.lm.value = S.tex[g]; m.uniforms.lmScale.value = S.lm[g]; } U.env.value = S.env; S.sh.forEach((c, i) => U.sh.value[i].fromArray(c)); U.lamp.value = this.want ? 1 : .05; this.expo = this.want ? 1 : 1.45;
   }
   // a fresh copy of one movable node
   node(name, tint) {

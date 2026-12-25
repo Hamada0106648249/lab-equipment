@@ -30,6 +30,30 @@ def node(name,x=0,y=0,z=0,ry=0,rx=0,rz=0):
     try: yield
     finally: _M.pop(); _G.pop()
 NODES={}; MARKS={}
+PMETA=[None]; _P=[0]; _BEH=[0]; _OP=[0]                      # moving parts of the room; number 0 = fixed
+@contextmanager
+def part(name,kind,x=0,y=0,z=0,axis=None,grp='mov',parent=0,grip=None,**k):
+    # the geometry keeps its place in the room; pivot, axis and handle are stored beside it
+    A=_M[-1]; w=lambda a:[round(float(v),4) for v in (A@np.array([*a,1.0]))[:3]]; q=dict(id=len(PMETA),name=name,kind=kind,piv=w((x,y,z)),ry=round(math.atan2(A[0,2],A[2,2]),4),parent=parent,behind=_BEH[-1],**k)
+    if axis is not None: a=A[:3,:3]@np.array(axis,float); q['axis']=[round(float(v),4) for v in a/np.linalg.norm(a)]
+    if grip is not None: q['grip']=w(grip)
+    PMETA.append(q); _P.append(q['id']); _G.append(grp)
+    try: yield q
+    finally: _P.pop(); _G.pop()
+@contextmanager
+def opened(v=1):
+    # surfaces that are only seen when a drawer or door is open: their light is computed in the open position (2: fixed, behind a door)
+    _OP.append(v)
+    try: yield
+    finally: _OP.pop()
+def tray(q,x,y,z,hx,hz):
+    # floor of a drawer: things can be put into it
+    A=_M[-1]; c=(A@np.array([x,y,z,1.0]))[:3]; e=np.abs(A[:3,:3]@np.array([hx,0,hz])); q['tray']=[round(float(v),4) for v in (*c,e[0],e[2])]
+@contextmanager
+def behind(i):
+    _BEH.append(i)
+    try: yield
+    finally: _BEH.pop()
 def mark(name,x,y,z): MARKS[name]=[round(float(v),4) for v in (_M[-1]@np.array([x,y,z,1.0]))[:3]]+[round(math.atan2(_M[-1][0,2],_M[-1][2,2]),4)]
 def hexc(h):
     if not isinstance(h,int): return tuple(h)
@@ -47,7 +71,7 @@ def emit(m,mat,col=0xffffff,uvscale=None,lm=1.0,noshadow=False):
     v=v@A[:3,:3].T+A[:3,3]; N=np.linalg.inv(A[:3,:3]).T; n=n@N.T; n/=np.maximum(1e-12,np.linalg.norm(n,axis=1,keepdims=True))
     if np.linalg.det(A[:3,:3])<0: f=f[:,::-1]
     ch=[(a,k,q*sc,w*sc,h*sc) for a,k,q,w,h in m.ch]
-    PARTS.append(dict(v=v,n=n,f=f,uv=uv if uvscale is None else uv*uvscale,ch=ch,mat=mat,col=hexc(col),g=_G[-1],lm=_LM[-1]*lm,ns=noshadow)); return PARTS[-1]
+    PARTS.append(dict(v=v,n=n,f=f,uv=uv if uvscale is None else uv*uvscale,ch=ch,mat=mat,col=hexc(col),g=_G[-1],lm=_LM[-1]*lm,ns=noshadow,pt=_P[-1],op=_OP[-1])); return PARTS[-1]
 def quadgrid(nu,nv,off=0,flip=False):
     i=np.arange(nu-1)[:,None]*nv+np.arange(nv-1)[None]; i=i.ravel()+off; q=np.stack([i,i+nv,i+nv+1,i+1],1)
     f=np.vstack([q[:,[0,1,2]],q[:,[0,2,3]]]); return f[:,::-1] if flip else f

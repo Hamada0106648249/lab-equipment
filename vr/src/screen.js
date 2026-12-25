@@ -1,5 +1,5 @@
 // Software of the calorimeter: planning, loading, run, analysis, results, questions, report.
-import { Panel, C, font, rr, wrapText, plot } from './gfx.js';
+import { Panel, C, font, rr, wrapText, plot, logo, badge } from './gfx.js';
 import * as ITC from './itc.js';
 import { QUESTIONS, STEPS } from './content.js';
 const Ms = [2, 5, 10, 20, 30, 50, 100, 200, 300], Xs = [50, 100, 200, 300, 500, 1000, 2000, 3000], Rs = [100, 200, 350, 500, 750, 1000], Ss = [30, 60, 90, 120, 150, 180, 240];
@@ -24,11 +24,11 @@ export class Screen extends Panel {
   constructor(app) { super(.71, .4, 1280); this.app = app; this.lab = app.lab; this.lab.screen = this; this.questions = QUESTIONS.length; this.order = [0, 1, 2, 3]; const m = app.world.M.screen; this.mesh.position.copy(m.p); this.mesh.rotation.y = m.ry; app.scene.add(this.mesh); app.input.panels.push(this); this.paint = this.main; this.draw(); }
   shuffle() { this.order = [0, 1, 2, 3].map(i => [Math.random(), i]).sort((a, b) => a[0] - b[0]).map(a => a[1]); }
   main(x, w, h) {
-    const L = this.lab, S = L.S; x.fillStyle = C.paper; x.fillRect(0, 0, w, h); x.fillStyle = C.ink; x.fillRect(0, 0, w, 58); x.fillStyle = '#fff'; font(x, 28, 700); x.fillText('Calorimeter control', 28, 39); font(x, 24, 500); x.fillStyle = '#bcd6dc'; x.textAlign = 'right'; x.fillText(`Cell 25.00 °C     Stirring ${L.stir ? S.settings.stir + ' rpm' : 'off'}     Sample: CA II + CBS`, w - 28, 38); x.textAlign = 'left'; this[S.page]?.(x, w, h, L, S);
+    const L = this.lab, S = L.S; x.fillStyle = C.paper; x.fillRect(0, 0, w, h); x.fillStyle = C.ink; x.fillRect(0, 0, w, 58); x.fillStyle = '#fff'; badge(x, 42, 29, 24); font(x, 28, 700); x.fillText('Calorimeter control', 80, 39); font(x, 24, 500); x.fillStyle = '#bcd6dc'; x.textAlign = 'right'; x.fillText(`Cell 25.00 °C     Stirring ${L.stir ? S.settings.stir + ' rpm' : 'off'}     Sample: CA II + CBS`, w - 28, 38); x.textAlign = 'left'; this[S.page]?.(x, w, h, L, S);
   }
   title(x, t, sub) { x.fillStyle = C.text; font(x, 42, 750); x.fillText(t, 40, 118); if (sub) { font(x, 26, 500); x.fillStyle = C.soft; x.fillText(sub, 40, 156, 1200); } }
   home(x, w, h, L, S) {
-    const p = L.done.has('plan'); this.title(x, p ? 'Your plan' : 'Ready', p ? 'Prepare the samples at the bench on the left side of the room.' : 'Follow the steps on the guide.'); if (!p) { x.globalAlpha = .9; const v = ITC.preview(30, 300); x.strokeStyle = '#d3e2e6'; x.lineWidth = 9; x.beginPath(); v.pts.forEach((q, i) => i && x.lineTo(260 + q[0] * 380, 230 - q[1] * 36)); x.stroke(); x.globalAlpha = 1; return; }
+    const p = L.done.has('plan'); this.title(x, p ? 'Your plan' : 'Ready', p ? 'Prepare the samples at the bench on the left side of the room.' : 'Follow the steps on the guide.'); if (!p) { x.globalAlpha = .9; const v = ITC.preview(30, 300); x.strokeStyle = '#d3e2e6'; x.lineWidth = 9; x.beginPath(); v.pts.forEach((q, i) => i && x.lineTo(260 + q[0] * 380, 230 - q[1] * 36)); x.stroke(); x.globalAlpha = 1; logo(x, 'wide', w - 420, h - 172, 390); return; }
     [['CA II in the cell', `${S.plan.M0} µM`, C.teal], ['CBS in the syringe', `${S.plan.X0} µM`, C.orange], ['c value (KD about 1 µM)', `${S.plan.M0}`, C.blue]].forEach(([a, b, c], i) => { const X = 40 + i * 405; rr(x, X, 215, 385, 220, 18, '#fff', '#d5e0e4'); x.fillStyle = C.soft; font(x, 27, 600); x.fillText(a, X + 26, 268); x.fillStyle = c; font(x, 82, 780); x.fillText(b, X + 24, 378, 340); }); font(x, 28, 500); x.fillStyle = C.text; x.fillText('Buffer: 20 mM phosphate, 150 mM NaCl, pH 7.4, 1% DMSO in both solutions.', 40, 510); x.fillText('Volumes: 300 µL enzyme for the cell, 40 µL ligand in the injection syringe.', 40, 556);
   }
   stepper(x, id, label, val, X, Y, W, minus, plus, hot) {

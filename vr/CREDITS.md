@@ -2,6 +2,8 @@
 
 The room, the instruments, the sounds, the texts and the program were made for this project. The calorimeter is a generic design and does not copy a commercial model.
 
+The Bioinformatika name and logos belong to Bioinformatika and are not covered by the licences below.
+
 Parts made by others:
 
 | Part | Source | Licence |

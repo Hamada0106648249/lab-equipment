@@ -46,7 +46,10 @@ export class Input {
     const n = 28, R = [[-.012, .0318, 1], [-.007, .0346, 1], [.016, .0352, 1], [.019, .034, 1], [.045, .0365, 1], [.08, .0392, 1], [.115, .0405, .55], [.15, .0425, 0]], P = [], N = [], I = [], A = [];
     R.forEach(([z, r, a0], i) => { for (let j = 0; j <= n; j++) { const a = j / n * 2 * Math.PI, f = i > 3 ? 1 + .03 * Math.sin(a * 3 + i * 1.7) + .018 * Math.sin(a * 7 + i) : 1; P.push(Math.cos(a) * r * 1.08 * f, Math.sin(a) * r * .88 * f + .001, z); N.push(Math.cos(a), Math.sin(a), i > 3 ? .12 * Math.sin(a * 5 + i * 2) : 0); A.push(a0, 0); if (i && j < n) { const q = i * (n + 1) + j; I.push(q - n - 1, q - n, q, q - n, q + 1, q); } } });
     const c = P.length / 3; P.push(0, .001, .082); N.push(0, 0, 1); A.push(1, 0); for (let j = 0; j <= n; j++) { const a = j / n * 2 * Math.PI; P.push(Math.cos(a) * .0392 * 1.08, Math.sin(a) * .0392 * .88 + .001, .082); N.push(Math.cos(a) * .5, Math.sin(a) * .5, .8); A.push(1, 0); if (j < n) I.unshift(c, c + 1 + j, c + 2 + j); }   // closes the sleeve when it is seen from behind
-    const b = new T.BufferGeometry(); b.setAttribute('position', new T.Float32BufferAttribute(P, 3)); b.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); b.setAttribute('aUv', new T.Float32BufferAttribute(A, 2)); b.setIndex(I); const m = new T.Mesh(b, mat({ color: 0xeef0ef, vcol: false, rough: .92, fade: true })); m.material.depthWrite = true; m.frustumCulled = false; m.renderOrder = 45; return m;
+    const b = new T.BufferGeometry(); b.setAttribute('position', new T.Float32BufferAttribute(P, 3)); b.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); b.setAttribute('aUv', new T.Float32BufferAttribute(A, 2)); b.setIndex(I); const m = new T.Mesh(b, mat({ color: 0xeef0ef, vcol: false, rough: .92, fade: true })); m.material.depthWrite = true; m.frustumCulled = false; m.renderOrder = 45;
+    // the logo on the sleeve
+    const p = [], q = [], u = [], ix = [], k = 8; for (let i = 0; i <= k; i++) for (const [z, r, v] of [[.042, .0384, 840], [.0775, .0412, 980]]) { const a = Math.PI / 2 - (i / k - .5) * .78; p.push(Math.cos(a) * r * 1.08, Math.sin(a) * r * .88 + .0012, z); q.push(Math.cos(a), Math.sin(a), 0); u.push((17 + 126 * i / k) / 2048, v / 2048); if (i < k && v === 840) { const e = i * 2; ix.push(e, e + 1, e + 2, e + 2, e + 1, e + 3); } }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(q, 3)); g.setAttribute('aUv', new T.Float32BufferAttribute(u, 2)); g.setIndex(ix); const t = new T.Mesh(g, mat({ map: this.app.world.tex.labels, vcol: false, color: 0xf6f8f7, rough: .9 })); t.frustumCulled = false; m.add(t); return m;
   }
   setGloves(on) { this.gloves = on; if (!this.hands) return; for (const h of Object.values(this.hands)) { h.mesh.material.uniforms.tint.value.set(on ? 0x3a78dc : 0xd2dcdf); h.mesh.material.uniforms.rough.value = on ? .42 : .7; } }
   pose(p, dt) {
@@ -75,16 +78,20 @@ export class Input {
     const a = sph(this.targets(), 'target', p.kind === 'mouse' ? .012 : .02); if (a && (!best || a.dist < best.dist + .25)) best = a;
     if (!best || best.dist > 1.2) { const b = sph(this.pins(), 'pin', .02); if (b && (!best || b.dist < best.dist + .1)) best = b; }
     if (!best && p.d.y < -.05) { const t = -p.o.y / p.d.y; v1.copy(p.o).addScaledVector(p.d, t); for (const g of this.pads()) if (Math.hypot(v1.x - g.x, v1.z - g.z) < .36) see(t, { type: 'pad', pad: g, point: v1.clone() }); }
+    // doors, drawers, stools and loose objects; the experiment always comes first
+    if (this.app.props && !p.prop && !p.held && best?.type !== 'target') { const pin = best?.type === 'pin', q = this.app.props.cast(p.o, p.d, best && !pin && best.type !== 'pad' ? best.dist : 4.5); if (q) { if (pin) best.also = q; else if (!best || q.dist < best.dist - .02 && !(best.type === 'pad' && this.app.lab.goal === best.pad.id)) best = q; } }
     return best;
   }
   select(p) {
-    this.app.audio?.unlock(); const h = p.hit; this.app.onSelect?.(p, h); if (!h) return;
+    this.app.audio?.unlock(); const h = p.hit, R = this.app.props; this.app.onSelect?.(p, h); if (p.prop) { if (p.kind === 'mouse') R.drop(p); return; }
+    if (R && p.kind === 'xr' && !p.held && h?.type !== 'target') { const n = R.nearest(p.pinch.position, p); if (n) return R.take(n, p, false); }
+    if (!h) return; if (h.type === 'part' || h.also) return R.take((h.also || h).part, p, true);
     if (h.type === 'panel') { const b = h.panel.at(h.u, h.v); if (b) { p.pulse(.5, 30); this.app.audio?.sfx('click', .5); h.panel.press(b); } }
     else if (h.type === 'target') { if (!h.item.hold) { p.pulse(.6, 40); h.item.fire(p); } else p.holding = h.item; }
     else if (h.type === 'pad') { p.pulse(.4, 30); h.pad.go(); }
     else if (h.type === 'pin') h.item.fire?.(p);
   }
-  release(p) { p.holding = null; }
+  release(p) { p.holding = null; if (p.prop && p.kind === 'xr') this.app.props.drop(p); }
 
   update(dt) {
     const app = this.app, xr = app.renderer.xr.isPresenting; app.camera.getWorldPosition(this.head); app.camera.getWorldQuaternion(this.headQ);
@@ -94,9 +101,9 @@ export class Input {
       if (p.kind === 'xr') { p.ray.updateWorldMatrix(true, false); p.o.setFromMatrixPosition(p.ray.matrixWorld); p.d.set(0, 0, -1).transformDirection(p.ray.matrixWorld); this.pose(p, dt); }
       else { this.rc.setFromCamera(this.mouseXY, app.camera); p.o.copy(this.rc.ray.origin); p.d.copy(this.rc.ray.direction); p.palm.position.set(.2, -.15, -.52).applyQuaternion(this.headQ).add(this.head); p.palm.quaternion.setFromAxisAngle(v1.set(1, 0, 0), Math.PI / 2 - .2).premultiply(q1.setFromAxisAngle(UP, app.camera.rotation.y)); p.pinch.position.copy(p.palm.position).addScaledVector(UP, .03); p.pinch.quaternion.copy(p.palm.quaternion); p.tipOn = false; }
       const h = p.hit = this.cast(p); const over = h?.type === 'panel' ? h.panel.at(h.u, h.v) : null; for (const n of this.panels) if (n.hoverBy === p && n !== h?.panel) { n.hoverBy = null; n.hover(null); } if (h?.type === 'panel') { h.panel.hoverBy = p; if (h.panel.hover(over?.id ?? null) && over) p.pulse(.12, 12); }
-      if (p.lastItem !== (h?.item || h?.pad)) { p.lastItem = h?.item || h?.pad; if (p.lastItem) p.pulse(.15, 14); }
-      const useful = h && (h.type !== 'panel' || true); p.dot.visible = !!useful && p.kind === 'xr' && !(h.type === 'target'); if (useful) { p.dot.position.copy(h.point).addScaledVector(p.d, -.006); p.dot.lookAt(this.head); p.dot.scale.setScalar(Math.max(.7, h.dist)); }
-      if (p.beam) { p.beam.visible = p.active && !p.poke; p.beam.position.copy(p.o).addScaledVector(p.d, .05); p.beam.quaternion.setFromUnitVectors(v1.set(0, 0, -1), p.d); p.beam.scale.set(1, 1, Math.max(.02, (h ? h.dist : .55) - .05)); p.beam.material.opacity = h ? .6 : .16; }
+      if (p.lastItem !== (h?.item || h?.pad || h?.part)) { p.lastItem = h?.item || h?.pad || h?.part; if (p.lastItem) p.pulse(.15, 14); }
+      const useful = h && (h.type !== 'panel' || true); p.dot.visible = !!useful && p.kind === 'xr' && !(h.type === 'target') && !p.prop; if (useful) { p.dot.position.copy(h.point).addScaledVector(p.d, -.006); p.dot.lookAt(this.head); p.dot.scale.setScalar(Math.max(.7, h.dist)); }
+      if (p.beam) { p.beam.visible = p.active && !p.poke && !p.prop; p.beam.position.copy(p.o).addScaledVector(p.d, .05); p.beam.quaternion.setFromUnitVectors(v1.set(0, 0, -1), p.d); p.beam.scale.set(1, 1, Math.max(.02, (h ? h.dist : .55) - .05)); p.beam.material.opacity = h ? .6 : .16; }
       if (h?.type === 'target' && h.item.hold && p.down && p.holding === h.item) h.item.tick(dt, p); else if (p.holding && p.down && p.holding.sticky) p.holding.tick(dt, p);
       this.touch(p, dt);
     }
@@ -109,12 +116,16 @@ export class Input {
       if (!n.live || !n.mesh.visible) continue; m2.copy(n.mesh.matrixWorld).invert(); v1.copy(p.tip).applyMatrix4(m2); if (Math.abs(v1.x) > n.wm / 2 || Math.abs(v1.y) > n.hm / 2 || v1.z < -.06 || v1.z > .1) { if (p.poking === n) p.poking = null; continue; } p.poke = true;
       if (p.poking !== n && v1.z < .004) { p.poking = n; const b = n.at(v1.x / n.wm + .5, v1.y / n.hm + .5); if (b) { p.pulse(.6, 35); this.app.audio?.sfx('click', .5); n.press(b); } } else if (p.poking === n && v1.z > .018) p.poking = null;
     }
-    let best = null; for (const g of this.targets()) { if (g.hold && !p.down) continue; const ref = p.held?.tipWorld ? p.held.tipWorld(v2) : g.kind === 'press' ? v2.copy(p.tip) : v2.copy(p.pinch.position), d = ref.distanceTo(g.touchPos ? g.touchPos() : g.pos()); if (d < (g.kind === 'press' ? .022 : .055) + (p.held ? .015 : 0) && (!best || d < best.d)) best = { d, g }; }
+    if (p.prop) return; let best = null; for (const g of this.targets()) { if (g.hold && !p.down) continue; const ref = p.held?.tipWorld ? p.held.tipWorld(v2) : g.kind === 'press' ? v2.copy(p.tip) : v2.copy(p.pinch.position), d = ref.distanceTo(g.touchPos ? g.touchPos() : g.pos()); if (d < (g.kind === 'press' ? .022 : .055) + (p.held ? .015 : 0) && (!best || d < best.d)) best = { d, g }; }
     if (best && best.g === p.nearItem) { p.near += dt; if (best.g.hold) { best.g.tick(dt, p); } else if (p.near > (best.g.kind === 'grab' ? .3 : .16) && !best.g.fired && (p.held || best.g.kind !== 'choice')) { p.near = -1; p.pulse(.6, 40); best.g.fire(p); } } else { p.nearItem = best?.g || null; p.near = 0; }
   }
 
   // ---- moving about
-  clampTo(x, z) { for (const [a, b, c, d] of this.app.solids || []) if (x > a && x < b && z > c && z < d) { const k = [x - a, b - x, z - c, d - z], i = k.indexOf(Math.min(...k)); if (i === 0) x = a; else if (i === 1) x = b; else if (i === 2) z = c; else z = d; } return [Math.max(-3.95, Math.min(3.95, x)), Math.max(-2.3, Math.min(3.75, z))]; }
+  clampTo(x, z) {
+    // through the open door into the corridor and back
+    const D = this.app.props?.door, open = D?.x > .85, hall = this.head.z > 4.15; if (D && z > 3.75 && (hall || open && x > 2.8 && x < 3.7)) { if (z < 4.3) { if (!open && hall) return [Math.max(1.95, Math.min(4.5, x)), 4.3]; return [Math.max(2.98, Math.min(3.5, x)), z]; } return [Math.max(1.95, Math.min(x > 3.4 && open && z < 5.2 ? 3.45 : 4.5, x)), Math.min(5.85, z)]; }
+    for (const [a, b, c, d] of this.app.solids || []) if (x > a && x < b && z > c && z < d) { const k = [x - a, b - x, z - c, d - z], i = k.indexOf(Math.min(...k)); if (i === 0) x = a; else if (i === 1) x = b; else if (i === 2) z = c; else z = d; } return [Math.max(-3.95, Math.min(3.95, x)), Math.max(-2.3, Math.min(3.75, z))];
+  }
   shift(dx, dz) { const h = this.head, [x, z] = this.clampTo(h.x + dx, h.z + dz), r = this.app.rig; if (this.app.renderer.xr.isPresenting) { r.position.x += x - h.x; r.position.z += z - h.z; } else { this.app.camera.position.x += x - h.x; this.app.camera.position.z += z - h.z; } }
   sticks(dt) {
     for (const p of this.xr) {

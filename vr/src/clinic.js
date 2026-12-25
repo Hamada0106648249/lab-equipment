@@ -1,5 +1,5 @@
 // Ten failed experiments. The traces are calculated with the same model as the real run.
-import { Panel, C, font, rr, wrapText, lines } from './gfx.js';
+import { Panel, C, font, rr, wrapText, lines, logo, badge } from './gfx.js';
 import { drawRun } from './screen.js';
 import * as ITC from './itc.js';
 import { CASES } from './content.js';
@@ -10,8 +10,8 @@ export class Clinic extends Panel {
   begin() { this.open = true; this.show(Math.max(0, CASES.findIndex((_, i) => this.res[i] == null))); this.app.audio.say('l_clinic'); }
   show(i) { this.i = i; this.pick = this.res[i] != null ? CASES[i].id : null; this.good = false; const o = [CASES[i], ...CASES.filter((_, k) => k !== i).sort((a, b) => ((a.id.length * 7 + i * 13 + a.id.charCodeAt(1)) % 17) - ((b.id.length * 7 + i * 13 + b.id.charCodeAt(1)) % 17)).slice(0, 3)]; const s = (i * 7 + 2) % 4;[o[0], o[s]] = [o[s], o[0]]; this.opt = o; this.draw(); }
   main(x, w, h) {
-    x.fillStyle = C.paper; x.fillRect(0, 0, w, h); x.fillStyle = C.ink; x.fillRect(0, 0, w, 92); x.fillStyle = '#fff'; font(x, 44, 780); x.fillText('Troubleshooting clinic', 40, 62); this.button('menu', 'Menu', 590, 18, 150, 58, () => this.app.menu.toggle(true), { kind: 'dark', size: 27 });
-    if (!this.open) { x.fillStyle = C.text; font(x, 50, 700); wrapText(x, 'Ten ITC experiments failed. Can you find out why?', 40, 230, 1100, 64); font(x, 34, 500); x.fillStyle = C.soft; wrapText(x, 'Study each trace, choose the cause, and read how to prevent it.', 40, 400, 1100, 46); this.button('open', 'Start', 40, 520, 360, 120, () => this.begin(), { kind: 'main', size: 48 }); return; }
+    x.fillStyle = C.paper; x.fillRect(0, 0, w, h); x.fillStyle = C.ink; x.fillRect(0, 0, w, 92); x.fillStyle = '#fff'; badge(x, 62, 46, 37); font(x, 44, 780); x.fillText('Troubleshooting clinic', 116, 62); this.button('menu', 'Menu', 656, 18, 150, 58, () => this.app.menu.toggle(true), { kind: 'dark', size: 27 });
+    if (!this.open) { x.fillStyle = C.text; font(x, 50, 700); wrapText(x, 'Ten ITC experiments failed. Can you find out why?', 40, 230, 1100, 64); font(x, 34, 500); x.fillStyle = C.soft; wrapText(x, 'Study each trace, choose the cause, and read how to prevent it.', 40, 400, 1100, 46); this.button('open', 'Start', 40, 520, 360, 120, () => this.begin(), { kind: 'main', size: 48 }); logo(x, 'wide', w - 600, h - 300, 540); return; }
     const c = CASES[this.i], D = this.data(this.good ? 'good' : this.i), ans = this.pick != null, n = Object.keys(this.res).length; font(x, 30, 600); x.fillStyle = '#c4dde2'; x.textAlign = 'right'; x.fillText(`Case ${this.i + 1} of ${CASES.length}      Solved at first try: ${Object.values(this.res).filter(Boolean).length} of ${n}`, w - 40, 59); x.textAlign = 'left';
     font(x, 27, 700); x.fillStyle = this.good ? C.green : C.text; x.fillText(this.good ? 'For comparison: a good experiment' : 'Recorded data', 108, 132); drawRun(x, D.R, { X: 108, Y: 178, W: 800, H: 508, pts: D.s, fit: D.F, drop1: true, fs: 24, gap: 78 });
     const F = D.F, off = { n: Math.abs(F.n / .95 - 1) > .1, KD: !(F.KD > .62 && F.KD < 1.6), dH: Math.abs(F.dH + 10.4) > 1.5 }; font(x, 28, 650); [['n', f2(F.n), off.n], ['KD', F.KD < .001 ? 'not defined' : f2(F.KD, F.KD < .1 ? 3 : 2) + ' µM', off.KD], ['ΔH', f2(F.dH, 1) + ' kcal/mol', off.dH]].forEach(([a, t, q], i) => { x.fillStyle = q ? C.red : C.green; x.fillText(`${a} = ${t}`, 108 + [0, 220, 520][i], 754); });
