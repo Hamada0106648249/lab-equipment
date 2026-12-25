@@ -5,3 +5,5 @@ with sync_playwright() as p:
     for n in ('posters','labels'):
         pg.goto(f'file:///home/claude/lab3d/{n}.html'); pg.evaluate('document.fonts.ready'); pg.wait_for_timeout(400); pg.screenshot(path=f'{n}.png')
     b.close()
+from PIL import Image
+for n in ('posters','labels'): Image.open(f'{n}.png').convert('RGB').save(f'site/data/{n}.webp','WEBP',quality=88,method=6)

@@ -44,8 +44,8 @@ var ready=false;
 function fail(t){if(window.told)return;window.failed=true;var n=document.getElementById('note');n.textContent='Problem: '+t;n.className='bad';document.getElementById('card').hidden=false}
 addEventListener('error',function(e){var s=e.target&&(e.target.src||e.target.href);fail(e.message||'could not load '+s+'. Check the internet connection and reload the page.')},true);
 addEventListener('unhandledrejection',function(e){if(e.reason&&e.reason.cancel){e.preventDefault();return}fail((e.reason&&e.reason.message)||String(e.reason))});
-setTimeout(function(){if(!window.ready)fail('the laboratory did not start in 90 seconds. Check the internet connection and reload once. If it repeats, take a photo of this box.')},90000);
+var beat=Date.now(),watch=setInterval(function(){if(window.ready)clearInterval(watch);else if(Date.now()-beat>60000){clearInterval(watch);fail('nothing arrived for one minute. Check the internet connection and reload the page. If it repeats, take a photo of this box.')}},3000);
 </script>
-<script type="module" src="app.js?v=4"></script>
+<script type="module" src="app.js?v=5"></script>
 </body>
 </html>

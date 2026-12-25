@@ -25,7 +25,8 @@ void main(){
   p = modelMatrix * p; vN = mat3(modelMatrix) * n; vUv = aUv; vUv1 = aUv1;
   #ifdef PARTS
     int id = int(aPart.x + .5); vec4 pq = texelFetch(parts, ivec2(0, id), 0), po = texelFetch(parts, ivec2(1, id), 0); p.xyz = turn(pq, p.xyz) + po.xyz;
-    if (aPart.y > .5 && dot(pq.xyz, pq.xyz) + dot(po.xyz, po.xyz) < 1e-9) p.xyz = vec3(0., -9., 0.);   // the inside of a closed drawer: not drawn vN = turn(pq, vN); vHot = po.w;
+    if (aPart.y > .5 && dot(pq.xyz, pq.xyz) + dot(po.xyz, po.xyz) < 1e-9) p.xyz = vec3(0., -9., 0.);   // the inside of a closed drawer: not drawn
+    vN = turn(pq, vN); vHot = po.w;
   #endif
   vW = p.xyz;
   #ifdef VCOL
@@ -94,6 +95,9 @@ void main(){
       vec3 F0 = mix(vec3(.04), c.rgb, mt), dif = c.rgb * (1. - mt);
       vec3 F = F0 + (max(vec3(1. - r), F0) - F0) * f5; float occ = clamp(dot(irr, vec3(.36)) * 1.25 + .06, 0., 1.);
       vec3 col = dif * irr + e * F * occ; col += lit * (.22 + 1.2 * q2);
+      #ifdef PARTS
+        col *= 1. - vHot * vec3(0., .42, .95);   // white things cannot become brighter, so they turn orange
+      #endif
       gl_FragColor = vec4(col * expo, 1.);
       #ifdef FADE
         gl_FragColor.a = vUv.x;
@@ -118,7 +122,7 @@ export function geo(g, color = 0xffffff, rough = .45) {
 export const mesh = (g, m, p, parent) => { const o = new T.Mesh(g, m); if (p) o.position.set(...p); parent?.add(o); return o; };
 
 // ---- data file ---------------------------------------------------------------------------------------------
-export const REV = '?v=4';                                       // new data files are never mixed with old ones
+export const REV = '?v=5';                                       // new data files are never mixed with old ones
 export async function loadPack(url, onBytes) {
   const r = await fetch(url + REV); if (!r.ok) throw new Error('could not load ' + url);
   const rd = r.body.getReader(), parts = []; let n = 0; for (; ;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; onBytes?.(n); }
@@ -167,7 +171,7 @@ export class Panel {
     const [bg, fg, st] = { main: [hot ? '#e0670f' : C.orange, '#fff', null], plain: [hot ? '#dcebec' : '#fff', C.ink, '#9fb4bc'], teal: [hot ? '#12959d' : C.teal, '#fff', null], pick: [hot ? '#dcebec' : '#f2f7f7', C.ink, C.teal], good: [C.greenL, C.green, C.green], bad: [C.redL, C.red, C.red], dark: [hot ? '#2a4d5d' : '#203f4d', '#e9f3f5', null] }[k];
     x.globalAlpha = off ? .38 : 1; rr(x, X, Y + (dn ? 2 : 0), W, H, o.r ?? 12, bg, st, hot ? 4 : 2.5); x.fillStyle = fg; font(x, o.size || 30, o.weight || 650); x.textBaseline = 'middle';
     const lines = Array.isArray(text) ? text : [text]; x.textAlign = o.align || 'center'; const tx = o.align === 'left' ? X + 22 : X + W / 2; lines.forEach((t, i) => x.fillText(t, tx, Y + H / 2 + 2 + (i - (lines.length - 1) / 2) * (o.size || 30) * 1.18, W - 24)); x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.globalAlpha = 1;
-    if (!off) this.btn.push({ id, X, Y, W, H, on });
+    if (!off && on) this.btn.push({ id, X, Y, W, H, on });
   }
   at(u, v) { const X = u * this.w, Y = (1 - v) * this.h; return this.btn.find(b => X >= b.X - 6 && X <= b.X + b.W + 6 && Y >= b.Y - 6 && Y <= b.Y + b.H + 6); }
   hover(id) { if (this.hot !== id) { this.hot = id; this.draw(); return true; } }
@@ -177,9 +181,9 @@ export class Panel {
 export class Tag {
   constructor() { this.tex = canvasTexture(640, 200); this.m = new T.Mesh(new T.PlaneGeometry(1, 200 / 640), new T.MeshBasicMaterial({ map: this.tex, transparent: true, toneMapped: false, depthTest: false })); this.m.renderOrder = 20; this.m.visible = false; this.key = ''; }
   set(text, sub, kind = 'dark') {
-    const key = text + '|' + sub + kind; if (key === this.key) return; this.key = key; const x = this.tex.ctx; x.clearRect(0, 0, 640, 200); font(x, 44, 700); let w = x.measureText(text).width; let lines = [];
+    const key = text + '|' + sub + kind; if (key === this.key) return; this.key = key; const x = this.tex.ctx; x.clearRect(0, 0, 640, 200); let fs = 44; font(x, fs, 700); while (x.measureText(text).width > 584 && fs > 30) font(x, --fs, 700); let w = x.measureText(text).width; let lines = [];
     if (sub) { font(x, 29, 500); let l = ''; for (const s of sub.split(' ')) { const t = l ? l + ' ' + s : s; if (x.measureText(t).width > 560 && l) { lines.push(l); l = s; } else l = t; } lines.push(l); lines = lines.slice(0, 2); w = Math.max(w, ...lines.map(t => x.measureText(t).width)); }
-    w = Math.min(632, w + 48); const h = sub ? 78 + lines.length * 36 : 74, X = (640 - w) / 2, Y = 100 - h / 2; rr(x, X, Y, w, h, 18, kind === 'go' ? C.orange : kind === 'light' ? '#ffffffee' : '#12262ff0'); x.fillStyle = kind === 'light' ? C.ink : '#fff'; x.textAlign = 'center'; font(x, 44, 700); x.fillText(text, 320, Y + 52, 600); font(x, 29, 500); x.fillStyle = kind === 'light' ? C.soft : '#cfe3e6'; lines.forEach((t, i) => x.fillText(t, 320, Y + 90 + i * 36)); this.tex.needsUpdate = true;
+    w = Math.min(632, w + 48); const h = sub ? 78 + lines.length * 36 : 74, X = (640 - w) / 2, Y = 100 - h / 2; rr(x, X, Y, w, h, 18, kind === 'go' ? C.orange : kind === 'light' ? '#ffffffee' : '#12262ff0'); x.fillStyle = kind === 'light' ? C.ink : '#fff'; x.textAlign = 'center'; font(x, fs, 700); x.fillText(text, 320, Y + 52 - (44 - fs) * .3, 600); font(x, 29, 500); x.fillStyle = kind === 'light' ? C.soft : '#cfe3e6'; lines.forEach((t, i) => x.fillText(t, 320, Y + 90 + i * 36)); this.tex.needsUpdate = true;
   }
 }
 // Axes with data, shared by the monitor, the clinic and the report

@@ -116,12 +116,20 @@ export function preview(M0, X0, KD = 1, dH = -10.4) {
   const vol = [0.4, ...Array(18).fill(2)], H = heats(vol, M0, X0, KD, dH, 1);
   return { c: M0 / KD, ratio: X0 / M0, pts: H.map((h, i) => [h.x, h.q / (vol[i] * X0) * 1000]), xmax: H.at(-1).x, q: H[1].q };
 }
-export const planProblem = (M0, X0) => M0 < 10 ? 'plan_low' : M0 > 100 ? 'plan_high' : X0 / M0 < 7.5 ? 'plan_ratio' : null;
+export const planProblem = (M0, X0) => M0 < 10 ? 'plan_low' : M0 > 100 ? 'plan_high' : X0 / M0 < 7.5 ? 'plan_ratio' : X0 / M0 > 25 ? 'plan_excess' : null;
+
+// Which values can be trusted? Uses only what a student could see: the errors of the fit, and whether the curve ends at zero.
+export function judge(f, points) {
+  const bad = {}, end = points ? points.slice(-3).reduce((a, p) => a + p.h, 0) / 3 : 0; if (Math.abs(end) > 2) bad.end = bad.n = bad.KD = bad.dH = 1;
+  if (f.rmsd > 1 || f.se.dH > 1.5 || Math.abs(f.dH) < 1.5) bad.dH = 1; if (f.c > 600 || f.c < 5 || f.se.KD > f.KD * .6 || f.rmsd > 1) bad.KD = 1; if (f.n < .8 || f.n > 1.2 || f.se.n > .12) bad.n = 1; return bad;
+}
+// Within the scatter between the 14 laboratories (two standard deviations for KD, one for the others)
+export const agrees = f => Math.abs(f.KD - REF.KD) <= 2 * REF.KDerr && Math.abs(f.dH - REF.dH) <= REF.dHerr && Math.abs(f.n - REF.n) <= REF.nerr;
 
 // Turns the list of mistakes made by the student into the options of the simulated experiment
 export function optionsFrom(plan, flags, settings) {
   const o = { M0: plan.M0, X0: plan.X0, spacing: settings.spacing, stir: settings.stir, seed: settings.seed ?? 11 };
-  if (flags.has('buf_pbs')) o.mismatch = .3; if (flags.has('buf_water')) o.mismatch = .85; if (flags.has('dmso')) o.mismatch = Math.max(o.mismatch || 0, 1);
+  if (flags.has('buf_pbs') || flags.has('buf_skip')) o.mismatch = .3; if (flags.has('buf_water')) o.mismatch = .85; if (flags.has('dmso') !== flags.has('stock')) o.mismatch = Math.max(o.mismatch || 0, 1);   // DMSO in only one of the two solutions
   if (flags.has('stock')) o.noLigand = 1; if (flags.has('a280')) o.active = .66; if (flags.has('spin')) o.spin = 1;
   if (flags.has('degas') || flags.has('burst')) o.bubbles = 1; if (flags.has('wash')) o.dirty = 1; if (flags.has('ref')) o.noref = 1;
   if (flags.has('purge')) o.airSyringe = 1; if (flags.has('wipe')) o.wipe = 1;

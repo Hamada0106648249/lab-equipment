@@ -7,7 +7,7 @@ const f2 = (v, d = 2) => Number.isFinite(v) ? (Math.abs(v) >= 100 ? v.toFixed(0)
 export class Clinic extends Panel {
   constructor(app) { super(1.66, .934, 1560); this.app = app; const m = app.world.M.clinic; this.mesh.position.copy(m.p); this.mesh.rotation.y = m.ry; app.scene.add(this.mesh); app.input.panels.push(this); this.i = 0; this.res = {}; this.good = false; this.cache = {}; this.open = false; this.paint = this.main; this.draw(); }
   data(k) { return this.cache[k] ??= (() => { const R = ITC.simulate({ seed: 7, ...(k === 'good' ? {} : CASES[k].sim) }), I = ITC.integrate(R), s = ITC.subtract(I.points, R.o); return { R, s, F: ITC.fit(s, R.o) }; })(); }
-  begin() { this.open = true; this.show(Math.max(0, CASES.findIndex((_, i) => this.res[i] == null))); this.app.audio.say('l_clinic'); }
+  begin() { this.open = true; if (Object.keys(this.res).length === CASES.length) this.res = {}; this.show(Math.max(0, CASES.findIndex((_, i) => this.res[i] == null))); this.app.audio.say('l_clinic'); }
   show(i) { this.i = i; this.pick = this.res[i] != null ? CASES[i].id : null; this.good = false; const o = [CASES[i], ...CASES.filter((_, k) => k !== i).sort((a, b) => ((a.id.length * 7 + i * 13 + a.id.charCodeAt(1)) % 17) - ((b.id.length * 7 + i * 13 + b.id.charCodeAt(1)) % 17)).slice(0, 3)]; const s = (i * 7 + 2) % 4;[o[0], o[s]] = [o[s], o[0]]; this.opt = o; this.draw(); }
   main(x, w, h) {
     x.fillStyle = C.paper; x.fillRect(0, 0, w, h); x.fillStyle = C.ink; x.fillRect(0, 0, w, 92); x.fillStyle = '#fff'; badge(x, 62, 46, 37); font(x, 44, 780); x.fillText('Troubleshooting clinic', 116, 62); this.button('menu', 'Menu', 656, 18, 150, 58, () => this.app.menu.toggle(true), { kind: 'dark', size: 27 });

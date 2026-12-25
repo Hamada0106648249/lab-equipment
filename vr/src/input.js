@@ -6,21 +6,20 @@ const JOINTS = ['wrist', 'thumb-metacarpal', 'thumb-phalanx-proximal', 'thumb-ph
 
 class Pointer {
   constructor(app, i, kind) {
-    this.app = app; this.i = i; this.kind = kind; this.src = null; this.active = false; this.down = false; this.side = null; this.held = null; this.hit = null; this.poking = null; this.near = 0;
+    this.app = app; this.i = i; this.kind = kind; this.src = null; this.active = false; this.down = false; this.side = null; this.held = null; this.hit = null; this.poking = null; this.near = 0; this.keys = new Set();
     this.o = new T.Vector3(); this.d = new T.Vector3(0, 0, -1); this.palm = new T.Object3D(); this.pinch = new T.Object3D(); this.tip = new T.Vector3(); this.tipOn = false; app.scene.add(this.palm, this.pinch);
     if (kind === 'xr') {
       const xr = app.renderer.xr; this.ray = xr.getController(i); this.grip = xr.getControllerGrip(i); this.hand = xr.getHand(i); app.rig.add(this.ray, this.grip, this.hand); this.squeeze = 0;
       this.ray.addEventListener('connected', e => { if (e.data.targetRayMode !== 'tracked-pointer') return; this.src = e.data; this.side = e.data.handedness; this.active = true; app.onDevice?.(e.data.hand ? 'hand' : 'controller'); });
-      this.ray.addEventListener('disconnected', () => { this.src = null; this.active = false; this.down = false; this.beam.visible = this.dot.visible = false; if (this.model) this.model.root.visible = false; });
-      this.ray.addEventListener('selectstart', () => this.start()); this.ray.addEventListener('selectend', () => this.end());
-      this.grip.addEventListener('squeezestart', () => this.start()); this.grip.addEventListener('squeezeend', () => this.end());
-      this.ray.addEventListener('squeezestart', () => this.start()); this.ray.addEventListener('squeezeend', () => this.end());
+      this.ray.addEventListener('disconnected', () => { this.src = null; this.active = false; this.down = false; this.keys.clear(); this.beam.visible = this.dot.visible = false; if (this.model) this.model.root.visible = false; });
+      for (const k of ['select', 'squeeze']) { this.ray.addEventListener(k + 'start', () => this.start(k)); this.ray.addEventListener(k + 'end', () => this.end(k)); }
       const g = new T.CylinderGeometry(.0009, .0016, 1, 6, 1, true); g.rotateX(-Math.PI / 2); g.translate(0, 0, -.5); this.beam = new T.Mesh(g, new T.MeshBasicMaterial({ color: 0xff8a3c, transparent: true, opacity: .55, toneMapped: false })); this.beam.visible = false; app.scene.add(this.beam);
     }
     this.dot = new T.Mesh(new T.RingGeometry(.004, .0075, 24), new T.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: .95, toneMapped: false, depthTest: false, side: T.DoubleSide })); this.dot.renderOrder = 30; this.dot.visible = false; app.scene.add(this.dot);
   }
-  start() { if (this.down) return; this.down = true; this.app.input.select(this); }
-  end() { this.down = false; this.app.input.release(this); }
+  // trigger and grip both hold things: something falls only when both are released
+  start(k) { this.keys.add(k); if (this.down) return; this.down = true; this.app.input.select(this); }
+  end(k) { this.keys.delete(k); if (this.keys.size) return; this.down = false; this.app.input.release(this); }
   pulse(a = .5, ms = 35) { try { this.src?.gamepad?.hapticActuators?.[0]?.pulse?.(a, ms); } catch { } }
   get tracked() { return !!(this.src?.hand && this.hand.joints?.wrist?.visible); }
 }

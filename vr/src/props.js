@@ -143,7 +143,7 @@ export class Props {
     x.fillStyle = '#17242e'; x.fillRect(228, 318, 62, 4); font(x, 17, 700); x.fillText('0.1 mm', 232, 311); const t = this.view = canvasTexture(S, S); this.sharp = a; this.fk = this.list.filter(p => p.name === 'focus');
     const G = new T.Group(); G.position.copy(M.p).y -= .5; G.rotation.y = M.ry; for (const s of [-1, 1]) { const m = new T.Mesh(new T.CircleGeometry(.0128, 36), new T.MeshBasicMaterial({ map: t, toneMapped: false })); m.position.set(s * .03, .4056, .0941); m.rotation.x = -.8208; G.add(m); } this.app.scene.add(G); this.blur(true);
   }
-  blur(force) { if (!this.view) return; const f = (this.fk[1]?.x || 0) - (this.fk[0]?.x || 0), b = Math.min(24, Math.abs(f - 3) * 5.5), k = Math.round(b * 4); if (k === this.bk && !force) return; this.bk = k; const x = this.view.ctx; x.filter = b > .15 ? `blur(${b.toFixed(1)}px)` : 'none'; x.drawImage(this.sharp, -8, -8, 400, 400); x.filter = 'none'; this.view.needsUpdate = true; if (b < .3 && !force && !this.seen) { this.seen = true; this.sfx('ok', .35, this.fk[0].cw); } }
+  blur(force) { if (!this.view) return; const f = (this.fk[1]?.x || 0) - (this.fk[0]?.x || 0), b = Math.min(24, Math.abs(f - 3) * 5.5), k = Math.round(b * 4); if (k === this.bk && !force) return; this.bk = k; const x = this.view.ctx; x.filter = b > .15 ? `blur(${b.toFixed(1)}px)` : 'none'; x.drawImage(this.sharp, -8, -8, 400, 400); x.filter = 'none'; this.view.needsUpdate = true; if (b < .3 && !force) { if (!this.focused) this.sfx('ok', .35, this.fk[0].cw); this.focused = true; } else if (b > 1) this.focused = false; }
 
   // ---- water
   water() {
@@ -174,7 +174,11 @@ export class Props {
   bump(p, x, z) {
     const P = p.P, v = p.vel, r = Math.min(p.f1, p.f2), bot = P.y - p.ey, top = P.y + p.ey; let hit = 0; const hall = P.z > 4.02, gate = this.door.x > .6 && x > 2.78 && x < 3.72; const X0 = hall ? 1.7 : -4.2, X1 = hall ? 4.75 : 4.2, Z0 = hall && !gate ? 4.07 : -2.6, Z1 = hall || gate ? 6.1 : 4;
     if (x < X0 + r) { x = X0 + r; if (v.x < 0) { v.x *= -.35; hit = 1; } } if (x > X1 - r) { x = X1 - r; if (v.x > 0) { v.x *= -.35; hit = 1; } } if (z < Z0 + r) { z = Z0 + r; if (v.z < 0) { v.z *= -.35; hit = 1; } } if (z > Z1 - r) { z = Z1 - r; if (v.z > 0) { v.z *= -.35; hit = 1; } }
-    for (const [x0, x1, y0, y1, z0, z1] of BLOCKS) { if (bot > y1 - .025 || top < y0) continue; const was = P.x > x0 - r && P.x < x1 + r && P.z > z0 - r && P.z < z1 + r; if (was || x < x0 - r || x > x1 + r || z < z0 - r || z > z1 + r) continue; if (P.x <= x0 - r || P.x >= x1 + r) { x = P.x; v.x *= -.35; } else { z = P.z; v.z *= -.35; } hit = 1; }
+    for (const [x0, x1, y0, y1, z0, z1] of BLOCKS) { if (bot > y1 - .025 || top < y0) continue; const was = P.x > x0 - r && P.x < x1 + r && P.z > z0 - r && P.z < z1 + r; if (was) {        // it came over the edge from above: it slides off in front and does not move further in; deeper inside is a shelf of an open cupboard
+        const k = [P.x - x0, x1 - P.x, P.z - z0, z1 - P.z], i = k.indexOf(Math.min(...k)), s = i % 2 ? -1 : 1; if (k[i] > .12) continue; const out = bot > y1 - .2 ? Math.min(.011, Math.max(0, k[i] + r)) : 0;
+        if (i < 2) { if ((x - P.x) * s > 0) { x = P.x; v.x *= -.35; hit = 1; } x -= out * s; } else { if ((z - P.z) * s > 0) { z = P.z; v.z *= -.35; hit = 1; } z -= out * s; } continue;
+      }
+      if (x < x0 - r || x > x1 + r || z < z0 - r || z > z1 + r) continue; if (P.x <= x0 - r || P.x >= x1 + r) { x = P.x; v.x *= -.35; } else { z = P.z; v.z *= -.35; } hit = 1; }
     if (hit) this.knock(p, hyp(v.x, v.z) * 2); return [x, z];
   }
   knock(p, speed) { if (this.t - (p.tk || 0) < .09 || speed < .25) return; p.tk = this.t; this.sfx({ glass: 'set_glass', card: 'set_card', book: 'set_book', metal: 'set_metal' }[p.snd] || 'set_plastic', clamp(.18 + speed * .24, .2, 1), p.P, clamp(1.12 - p.R * .9, .75, 1.15)); }
@@ -190,7 +194,9 @@ export class Props {
   settle(p, dt) {
     const k = 1 - Math.exp(-dt * 16), lying = p.round && p.f1 > p.f2 * 1.2; if (p.to) { p.q.slerp(p.to, k); if (Math.abs(p.q.dot(p.to)) > .99999) { p.q.copy(p.to); p.to = null; } } const v = p.vel, sp = hyp(v.x, v.z);
     if (sp > .001) { if (lying && !p.to) { const al = v.x * p.dir.x + v.z * p.dir.z, fr = Math.exp(-dt * 7), ro = Math.exp(-dt * .9); v.x = (v.x - p.dir.x * al) * ro + p.dir.x * al * fr; v.z = (v.z - p.dir.z * al) * ro + p.dir.z * al * fr; const s = v.x * -p.dir.z + v.z * p.dir.x; p.q.premultiply(b1.setFromAxisAngle(p.dir, -s / p.r * dt)); } else { const f = Math.exp(-dt * 7.5); v.x *= f; v.z *= f; } const [x, z] = this.bump(p, p.P.x + v.x * dt, p.P.z + v.z * dt); p.P.x = x; p.P.z = z; }
-    let push = false; for (const q of this.free) { if (q === p || q.mode === 'held' || q === p.sup || q.hide) continue; const dx = p.P.x - q.P.x, dz = p.P.z - q.P.z, d = hyp(dx, dz), lim = this.reachTo(p, dx, dz, d) + this.reachTo(q, dx, dz, d) - .002; if (d >= lim || Math.abs(p.P.y - q.P.y) > p.ey + q.ey - .008) continue; const o = lim - d, ux = d > 1e-4 ? dx / d : 1, uz = d > 1e-4 ? dz / d : 0; if (q.mode === 'settle' || sp > .5) { q.vel.x -= ux * sp * .5; q.vel.z -= uz * sp * .5; if (sp > .4) { this.knock(q, sp); if (q.mode === 'home' || q.mode === 'rest') { this.leave(q); q.mode = 'settle'; q.behind = null; q.to = null; q.sup = null; this.wake(q); } } } p.P.x += ux * Math.min(o, .5 * dt); p.P.z += uz * Math.min(o, .5 * dt); push = o > .002; }
+    let push = false, dx0 = 0, dz0 = 0; for (const q of this.free) { if (q === p || q.mode === 'held' || q === p.sup || q.hide) continue; const dx = p.P.x - q.P.x, dz = p.P.z - q.P.z, d = hyp(dx, dz), lim = this.reachTo(p, dx, dz, d) + this.reachTo(q, dx, dz, d) - .002; if (d >= lim || Math.abs(p.P.y - q.P.y) > p.ey + q.ey - .008) continue; const o = lim - d, ux = d > 1e-4 ? dx / d : 1, uz = d > 1e-4 ? dz / d : 0; if (q.mode === 'settle' || sp > .5) { q.vel.x -= ux * sp * .5; q.vel.z -= uz * sp * .5; if (sp > .4) { this.knock(q, sp); if (q.mode === 'home' || q.mode === 'rest') { this.leave(q); q.mode = 'settle'; q.behind = null; q.to = null; q.sup = null; this.wake(q); } } } dx0 += ux * Math.min(o, .5 * dt); dz0 += uz * Math.min(o, .5 * dt); push = o > .002; }
+    p.pt = push ? (p.pt || 0) + dt : 0; if (p.pt > 2.5) push = false;        // wedged in: it stays where it is
+    if (dx0 || dz0) { const [x, z] = this.bump(p, p.P.x + dx0, p.P.z + dz0); p.P.x = x; p.P.z = z; }        // neighbours can push a thing along, but not into a cupboard
     this.size(p); const s = this.support(p.P.x, p.P.z, p.P.y - p.ey + .025, p), bot = p.P.y - p.ey; if (s.y < bot - .02) { p.mode = 'fall'; p.jumps = 0; p.to = null; p.w.set(p.vel.z, 0, -p.vel.x).multiplyScalar(5); if (p.w.length() < 1) { const e = this.edge(p); p.w.set(e.z, 0, -e.x).multiplyScalar(2.5); p.vel.x += e.x * .25; p.vel.z += e.z * .25; } return; } p.sup = s.on; p.floor = s.y; p.P.y += (s.y + p.ey - p.P.y) * (p.to ? 1 : k);
     if (!p.to && !push && hyp(p.vel.x, p.vel.z) < .025) { p.P.y = s.y + p.ey; p.vel.set(0, 0, 0); p.mode = 'rest'; this.awake.delete(p); if (s.on && s.on.kind !== 'free') this.ride(p, s.on); else p.base1 = s.on; }
   }
@@ -208,10 +214,10 @@ export class Props {
     this.glow(dt, I); const want = this.stirOn === false ? 0 : 1; this.stir += (want - this.stir) * Math.min(1, dt * 2); this.rumble(dt);
     if (this.fridge.x > .3 && !this.fridge.hand) { this.fo = (this.fo || 0) + dt; if (this.fo > 14 && Math.floor(this.fo * .4) !== this.fb) { this.fb = Math.floor(this.fo * .4); this.sfx('beep', .3, this.fridge.cw); } } else this.fo = 0;
     if (this.dirty) { this.tex.needsUpdate = true; this.dirty = false; }
-    this.seen(I);
+    this.visible(I);
   }
   // what can be seen: drawers that are not quite shut; the corridor through the door or the glass in it
-  seen(I) {
+  visible(I) {
     const H = I.head, D = this.door; let hall = H.z > 3.85; a2.set(0, 0, -1).applyQuaternion(I.headQ);
     for (let i = 0; i < 12 && !hall; i++) { a1.set(D.c.x + (i % 3 - 1) * .53, (i / 3 | 0) * .72, 4).sub(H); const r = a1.length(); hall = a1.dot(a2) > r * Math.cos(1.25 + .2 / r); }   // a grid of points in the door opening
     this.app.world.hide(this.lids.some(p => p.x > 1e-4), hall);
@@ -301,6 +307,7 @@ export class Props {
       else if (p.kind === 'free' && p.mode !== 'home') { this.leave(p); p.base1 = null; if (quick) { p.mode = 'back'; p.fromP = p.c.clone(); p.fromQ = Q(); p.k = .999; p.mute = true; } else { p.mode = 'back'; p.fromP = p.P.clone(); p.fromQ = p.q.clone(); p.k = -Math.random() * .6; } this.wake(p); }
       else if (p.kind === 'stool' && (p.pos.lengthSq() > 1e-6 || p.yaw)) { p.pos.set(0, 0, 0); p.vel.set(0, 0, 0); p.yaw = p.yv = 0; this.pose(p); }
       else if (p.kind === 'press' && TOGGLE.has(p.name) && (p.goal ?? p.x) > .5) { p.cool = 0; this.press(p); }
+      else if (p.name === 'focus' && (p.goal ?? p.x)) { p.goal = 0; this.wake(p); }
     }
   }
 }

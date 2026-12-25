@@ -12,7 +12,7 @@ import { Audio } from './audio.js';
 import { Props } from './props.js';
 import { EQUIPMENT, STEPS } from './content.js';
 
-const VERSION = 4, $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
+const VERSION = 5, $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
 const say = (id, t, ok) => { $(id).textContent = t; $(id).className = ok === undefined ? '' : ok ? 'ok' : 'bad'; };
 let xrOK = false; window.ready = false; $('ver').textContent = 'Version ' + VERSION; say('s-sec', isSecureContext ? 'yes' : 'no, VR needs https', isSecureContext);
 const offerSend = () => { $('send').href = 'https://www.oculus.com/open_url/?url=' + encodeURIComponent(location.origin + location.pathname); $('send').hidden = false; };
@@ -24,6 +24,7 @@ try { renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-p
 catch (e) { say('s-gl', 'turned off', false); fail('3D graphics are turned off in this browser, so the lab cannot be shown here. It can still work on your Quest 3.'); window.told = true; throw e; }
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75)); renderer.setSize(innerWidth, innerHeight); renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = .62; renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
 let quality = 1.15; try { quality = +localStorage.getItem('itcq') || 1.15; } catch { } renderer.xr.setFramebufferScaleFactor(quality); renderer.xr.setFoveation(.35); document.body.prepend(renderer.domElement);
+renderer.domElement.addEventListener('webglcontextlost', () => fail('the 3D graphics were stopped by the device. Reload the page.'));
 const scene = new T.Scene(); scene.background = new T.Color(0xdfe6e8); const camera = new T.PerspectiveCamera(66, innerWidth / innerHeight, .03, 40); camera.rotation.order = 'YXZ'; const rig = new T.Group(); rig.add(camera); scene.add(rig);
 
 const app = window.app = { T, renderer, scene, camera, rig, packSize: window.PACK_SIZE || 3e6, version: VERSION, seated: false, explore: false, fps: 0 };
@@ -35,9 +36,9 @@ const dark = mesh(new T.SphereGeometry(.35, 16, 12), new T.MeshBasicMaterial({ c
 app.fade = (s, mid) => { fd = { t: 0, s, mid, done: false }; };
 app.goto = st => { const s = STATIONS[st]; app.fade(.42, () => { app.input.place(s.x, s.z, s.yaw, s.pitch); app.at = st; if (app.explore) app.goGuide(st); }); };
 app.goGuide = st => app.lab.guide.put(st);
-app.toClinic = () => { app.menu.toggle(false); app.lab.abort(); app.lab.goal = null; app.lab.k = -1; app.explore = false; app.lab.guide.mesh.visible = false; app.goto('clinic'); app.clinic.begin(); };
-app.exploreMode = () => { app.menu.toggle(false); app.lab.abort(); app.lab.goal = null; app.lab.k = -1; app.explore = true; app.clinic.open = false; app.clinic.draw(); app.lab.guide.put(STATIONS[app.at]?.guide ? app.at : 'entrance'); app.audio.say('l_explore'); };
-app.begin = (mode, k = 0) => { app.menu.toggle(false); app.explore = false; app.clinic.open = false; app.clinic.draw(); app.lab.start(mode, k).catch(e => { if (!e?.cancel) { console.error(e); fail(e.message); } }); };
+app.toClinic = () => { app.menu.toggle(false); app.lab.leave(); app.explore = false; app.lab.guide.mesh.visible = false; app.goto('clinic'); app.clinic.begin(); };
+app.exploreMode = () => { app.menu.toggle(false); app.lab.leave(); app.explore = true; app.clinic.open = false; app.clinic.draw(); app.lab.guide.put(STATIONS[app.at]?.guide ? app.at : 'entrance'); app.audio.say('l_explore'); };
+app.begin = (mode, k = 0, was) => { app.menu.toggle(false); app.explore = false; app.clinic.open = false; app.clinic.draw(); app.lab.start(mode, k, was).catch(e => { if (!e?.cancel) { console.error(e); fail(e.message); } }); };
 app.setSeated = on => { app.seated = on; rig.position.y = on && renderer.xr.isPresenting ? .36 : 0; };
 
 const pads = []; function makePads() {
@@ -56,32 +57,35 @@ let pinMesh, pins = []; function makePins() {
 }
 
 // ---- every frame
-let last = 0, nf = 0, t0 = 0, settle = 0, low = 0;
+let last = 0, nf = 0, t0 = 0, settle = 0, low = 0, stay = null, spot = null;
 app.tick = (dt, now) => {
   U.time.value += dt; app.input.update(dt); app.lab.update(dt, now); app.props.update(dt); const ex = app.world.expo ?? 1; U.expo.value += (ex - U.expo.value) * Math.min(1, dt * 2.5); app.xray.update(dt); app.audio.update(dt, app.input.head, app.input.headQ); if (!renderer.xr.isPresenting) app.lab.guide.corner(camera); else if (app.lab.guide.flat) app.lab.guide.uncorner(app.at || app.lab.station); drawPads(now); pinMesh.visible = app.explore;
   if (fd) { fd.t += dt; const k = fd.t / fd.s; if (k >= .5 && !fd.done) { fd.done = true; fd.mid?.(); } dark.position.copy(app.input.head); dark.material.opacity = k < .5 ? Math.min(1, k * 2.4) : Math.max(0, 1 - (k - .5) * 2.2); dark.visible = true; if (k >= 1) { fd = null; dark.visible = false; } }
 };
 function frame(now) {
   const dt = Math.min(.1, (now - last) / 1000 || 0); last = now; const xr = renderer.xr.isPresenting;
-  if (xr) { if (settle && --settle === 0) { const s = app.lab.k >= 0 ? STATIONS[app.at || app.lab.station] : STATIONS.entrance; app.setSeated(app.seated); app.input.place(s.x, s.z, s.yaw, s.pitch); if (app.lab.k < 0 && !app.clinic.open) setTimeout(() => app.menu.toggle(true), 120); } if (!t0) { t0 = now; nf = 0; } else if (++nf && now - t0 > 3000) { app.fps = Math.round(nf * 1000 / (now - t0)); t0 = now; nf = 0; if (app.fps < 66) { low++; renderer.xr.setFoveation(1); if (low === 4) try { localStorage.setItem('itcq', '1'); } catch { } } else low = 0; } } else t0 = 0;
-  app.tick(dt, now); renderer.render(scene, camera);
+  if (xr) { if (settle && --settle === 0) { const s = stay || (app.clinic.open ? STATIONS.clinic : app.lab.k >= 0 || app.explore ? STATIONS[app.at || app.lab.station] : STATIONS.entrance); app.setSeated(app.seated); app.input.place(s.x, s.z, s.yaw, s.pitch); if (!stay && app.lab.k < 0 && !app.clinic.open && !app.explore) setTimeout(() => app.menu.toggle(true), 120); stay = null; } if (!t0) { t0 = now; nf = 0; } else if (++nf && now - t0 > 3000) { app.fps = Math.round(nf * 1000 / (now - t0)); t0 = now; nf = 0; if (app.fps < 66) { low++; renderer.xr.setFoveation(1); if (low === 4) try { localStorage.setItem('itcq', '1'); } catch { } } else low = 0; } } else t0 = 0;
+  // one error in the program must never freeze the picture in the headset; it is shown in the menu instead
+  try { app.tick(dt, now); } catch (e) { if (!app.bug) { console.error(e); app.bug = e.message; app.menu.draw(); } }
+  renderer.render(scene, camera);
+  if (xr && !settle) { const f = app.input.headQ, h = app.input.head; spot = { x: h.x, z: h.z, yaw: Math.atan2(2 * (f.w * f.y + f.x * f.z), 1 - 2 * (f.x * f.x + f.y * f.y)) }; }
 }
 const flat = () => { rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); camera.fov = 66; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); const s = STATIONS[app.at || 'entrance']; camera.position.set(s.x, 1.62, s.z); camera.rotation.set(-.12, s.yaw, 0); };
-renderer.xr.addEventListener('sessionstart', () => { settle = 8; $('card').hidden = true; app.audio.unlock(); const ses = renderer.xr.getSession(); try { ses.updateTargetFrameRate?.(72)?.catch?.(() => { }); } catch { } ses.addEventListener('visibilitychange', () => app.audio.sleep(ses.visibilityState === 'hidden')); renderer.xr.getReferenceSpace()?.addEventListener?.('reset', () => { settle = 6; }); });
+renderer.xr.addEventListener('sessionstart', () => { settle = 8; stay = null; $('card').hidden = true; app.audio.unlock(); const ses = renderer.xr.getSession(); try { ses.updateTargetFrameRate?.(72)?.catch?.(() => { }); } catch { } ses.addEventListener('visibilitychange', () => app.audio.sleep(ses.visibilityState === 'hidden')); renderer.xr.getReferenceSpace()?.addEventListener?.('reset', () => { stay = spot; settle = 6; }); });
 renderer.xr.addEventListener('sessionend', () => { flat(); $('card').hidden = false; $('note').textContent = 'VR ended. Press Enter VR to go back in.'; });
 document.addEventListener('visibilitychange', () => { if (!renderer.xr.isPresenting) app.audio.sleep(document.hidden); });
 addEventListener('keydown', e => { if (e.key.toLowerCase() === 'm' && $('card').hidden) app.menu.toggle(); });
 addEventListener('resize', () => { if (renderer.xr.isPresenting) return; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
 async function boot() {
-  flat(); const bar = k => { if (window.failed) return; $('bar').style.width = Math.round(k * 100) + '%'; $('note').textContent = `Loading the laboratory: ${Math.round(k * 100)}%`; }; bar(0);
+  flat(); const bar = k => { window.beat = Date.now(); if (window.failed) return; $('bar').style.width = Math.round(k * 100) + '%'; $('note').textContent = `Loading the laboratory: ${Math.round(k * 100)}%`; }; bar(0);
   const fonts = [['inter-latin.woff2', 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD'], ['inter-greek.woff2', 'U+0370-03FF']].map(async ([f, r]) => { const F = new FontFace('Inter', `url(lib/${f})`, { weight: '100 900', unicodeRange: r }); document.fonts.add(await F.load()); });
   await Promise.all([app.world.load(k => bar(k * .95)), ...fonts.map(p => p.catch(() => { }))]);
   new Lab(app); app.lab.build(); new Props(app); app.xray = new Xray(app); new Screen(app); new Guide(app); new Board(app); app.menu = new Menu(app); app.clinic = new Clinic(app); makePads(); makePins();
   const [poses] = await Promise.all([fetch('data/poses.json').then(r => r.json())]); app.input.loadHands(poses, new T.GLTFLoader()).catch(e => console.warn('hands', e));
   // prepare every material and picture now, so that nothing stutters inside the headset
   app.menu.draw(); renderer.compile(scene, camera); for (const p of app.input.panels) renderer.initTexture(p.tex); scene.traverse(o => { const m = o.material?.map; if (m?.isTexture) renderer.initTexture(m); });
-  bar(1); renderer.setAnimationLoop(frame); window.ready = true; setTimeout(() => app.world.prefetchNight(), 20000); await probe; $('barbox').hidden = true; $('enter').hidden = !xrOK; $('flat').hidden = false; $('flat').className = xrOK ? 'second' : ''; $('note').textContent = xrOK ? 'Press Enter VR. If the headset asks for permission, choose Allow.' : 'On this screen: drag to look around, W A S D to walk, click to use.';
+  bar(1); renderer.setAnimationLoop(frame); window.ready = true; if (window.failed) { window.failed = false; $('note').className = ''; } setTimeout(() => app.world.prefetchNight(), 20000); await probe; $('barbox').hidden = true; $('enter').hidden = !xrOK; $('flat').hidden = false; $('flat').className = xrOK ? 'second' : ''; $('note').textContent = xrOK ? 'Press Enter VR. If the headset asks for permission, choose Allow.' : matchMedia('(pointer: coarse)').matches ? 'On this screen: drag to look around, tap things to use them, tap a circle on the floor to go there.' : 'On this screen: drag to look around, W A S D to walk, click to use.';
   const jump = q.get('step'); if (jump) { $('card').hidden = true; app.begin(q.get('mode') || 'guided', Math.max(0, STEPS.findIndex(s => s.id === jump))); app.goto(STEPS.find(s => s.id === jump)?.station || 'entrance'); }
 }
 $('enter').onclick = () => { app.audio.unlock(); navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'layers', 'hand-tracking'] }).then(s => renderer.xr.setSession(s)).catch(e => fail('VR did not start: ' + e.name + ' ' + e.message)); };
