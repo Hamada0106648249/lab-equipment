@@ -12,6 +12,6 @@ for (const f of names) {
     if (r.ok && [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('') === m.files[f]) good++; else wrong.push(`${f}  ${r.status}`);
   } catch (e) { wrong.push(`${f}  ${e.message}`); }
 }
-document.getElementById('r').textContent = `Build ${m.build}: ${good} of ${names.length} files match the tested copy.`;
+document.getElementById('r').textContent = `Interaction shell ${m.build}, pocket station ${m.pocket}: ${good} of ${names.length} files match the tested copy.`;
 document.getElementById('d').textContent = wrong.join('\n');
 </script></body></html>
