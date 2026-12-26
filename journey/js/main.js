@@ -4,7 +4,7 @@ import { U, brand } from './gfx.js';
 import { Input } from './input.js';
 import { Tutor, Menu, inFront } from './ui.js';
 import { STATIONS, STEPS } from './story.js';
-import { World, MembraneWorld, WORLD_OF, SHOT, ENV, pinsFor } from './scenes.js';
+import { World, MembraneWorld, BloodWorld, GutWorld, StomachWorld, WORLD_OF, SHOT, ENV, pinsFor } from './scenes.js';
 import { Labels } from './labels.js';
 import { sky } from './palette.js';
 
@@ -33,6 +33,7 @@ const scene = new T.Scene();
 const camera = new T.PerspectiveCamera(64, innerWidth / innerHeight, .02, 60); camera.rotation.order = 'YXZ';
 const rig = new T.Group(); rig.add(camera); scene.add(rig);
 const SKY = sky(scene, ENV.membrane.top, ENV.membrane.bot, 40);
+const SKYBASE = { top: new T.Color(), bot: new T.Color() };
 
 const app = window.app = { T, renderer, scene, camera, rig, version: VERSION, fps: 0, s: 0, k: 0 };
 new Input(app);
@@ -47,11 +48,15 @@ ring.rotation.x = -Math.PI / 2; ring.position.y = .005; scene.add(ring);
 const worlds = {};
 async function worldFor(id) {
   const kind = WORLD_OF[id] || 'membrane';
-  if (!worlds[kind]) worlds[kind] = kind === 'membrane' ? new MembraneWorld(app, kind) : new World(app, kind);
+  if (!worlds[kind]) {
+    const K = { membrane: MembraneWorld, blood: BloodWorld, gut: GutWorld, stomach: StomachWorld }[kind] || World;
+    worlds[kind] = new K(app, kind);
+  }
   return worlds[kind].ready();
 }
 
-app.labels = null;
+
+app.labels = new Labels(app);
 app.tutor = new Tutor(app);
 app.menu = new Menu(app);
 app.input.panels = [app.tutor, app.menu];
@@ -71,10 +76,12 @@ async function enter(i, k) {
   if (w.glass) w.glass(shot.glass ?? 1);
   if (w.only) w.only(shot.show || { mem: 1, skin: 1, drug: 1 });
   w.frame(shot.at, shot.scale, shot.put);
-  if (!app.labels || app.labels.group !== w.group) app.labels = new Labels(app, w.group);
+  app.labels.use(w.group);
   app.labels.set(pinsFor(w, st.id));
   const e = ENV[st.env] || ENV.membrane;
   SKY.material.uniforms.uTop.value.set(e.top); SKY.material.uniforms.uBot.value.set(e.bot);
+  SKYBASE.top.set(e.top); SKYBASE.bot.set(e.bot);
+  app.beat = st.id === 'heart' ? { bpm: 92, want: 92 } : null;
   app.tutor.at(i, k); app.s = i; app.k = app.tutor.k;
   placeTutor();
 }
@@ -96,6 +103,15 @@ function frame(now) {
   } else t0 = 0;
   try {
     U.time.value += dt; app.input.update(dt); current?.update(dt, now); app.labels?.update();
+    if (app.beat) {                                  // the last station is felt rather than looked at
+      const B = app.beat;
+      B.want = [92, 92, 70][Math.min(2, app.k)];
+      B.bpm += (B.want - B.bpm) * Math.min(1, dt * .5);
+      const ph = ((now || 0) / 1000) * (B.bpm / 60) % 1;
+      const k = Math.exp(-ph * 9) * .55 + Math.exp(-Math.max(0, ph - .22) * 11) * .25;
+      SKY.material.uniforms.uTop.value.copy(SKYBASE.top).multiplyScalar(1 + k * .9);
+      SKY.material.uniforms.uBot.value.copy(SKYBASE.bot).multiplyScalar(1 + k * 1.5);
+    }
     if (fd) { fd.t += dt; const k = fd.t / fd.s;
       if (k >= .5 && !fd.done) { fd.done = true; fd.mid?.(); }
       dark.position.copy(app.input.head); dark.material.opacity = k < .5 ? Math.min(1, k * 2.4) : Math.max(0, 1 - (k - .5) * 2.2);

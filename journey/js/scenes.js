@@ -66,6 +66,19 @@ export class MembraneWorld extends World {
 
     this.group.add(this.mem, this.skin, this.drug, this.bowl, this.sticks, this.ball);
     this.orig = this.mem.geometry.getAttribute('iPos').array.slice();
+    const camp = read(await (await fetch('data/camp.pdb' + (window.REV || ''))).text());
+    const cc = a => elemColour(a.e, C.camp), cao = occlusion(camp, { cut: 7 });
+    this.camp = new T.Group();
+    const rr2 = (s2 => () => (s2 = (s2 * 1664525 + 1013904223) >>> 0) / 4294967296)(31);
+    this.campHomes = [];
+    for (let n = 0; n < 22; n++) {
+      const g = new T.Group();
+      g.add(atoms(camp, { ao: cao, material: atomMaterial(Object.assign({ scale: .40 }, lit)), colour: cc }));
+      g.add(bonds(camp, Object.assign({ radius: .26, colour: cc }, lit)));
+      const p = new T.Vector3((rr2() - .5) * 120, (rr2() - .5) * 120, -34 - rr2() * 70);
+      g.position.copy(p); this.campHomes.push(p.clone()); this.camp.add(g);
+    }
+    this.camp.visible = false; this.group.add(this.camp);
     this.marks = this.findMarks();
   }
   // hide the lipids on one side, so the bilayer can be seen in section
@@ -109,14 +122,22 @@ export class MembraneWorld extends World {
   only(what) {   // which parts this station shows
     this.mem.visible = !!what.mem; this.skin.visible = !!what.skin;
     this.bowl.visible = !!what.bowl; this.sticks.visible = !!what.sticks;
-    this.ball.visible = !!what.ball; this.drug.visible = !!what.drug;
+    this.ball.visible = !!what.ball; this.drug.visible = !!what.drug; this.camp.visible = !!what.camp;
+  }
+  update(dt, now) {
+    if (!this.camp?.visible) return;
+    this.camp.children.forEach((g, i) => {        // the messengers spread away from the inner face
+      const h = this.campHomes[i], t = (now || 0) * .00035 + i;
+      g.position.set(h.x + Math.sin(t) * 9, h.y + Math.cos(t * .8 + i) * 9, h.z + Math.sin(t * .6) * 7);
+      g.rotation.y += dt * .3;
+    });
   }
   glass(v) { const u = this.skin.material; u.uniforms.uOpacity.value = v; u.transparent = v < 1; u.depthWrite = v >= 1; u.needsUpdate = true; }
 }
 
 // Stations that have no world of their own yet show the membrane world, so the journey can be walked end to end.
-export const WORLD_OF = { stomach: 'membrane', gut: 'membrane', blood: 'membrane', surface: 'membrane',
-  pocket: 'membrane', motion: 'membrane', energy: 'membrane', signal: 'membrane', heart: 'membrane' };
+export const WORLD_OF = { stomach: 'stomach', gut: 'gut', blood: 'blood', surface: 'membrane',
+  pocket: 'membrane', motion: 'membrane', energy: 'membrane', signal: 'membrane', heart: 'none' };
 
 // Where the visitor stands at each station, and what the world is doing.
 // Where the visitor stands at each station. The visitor is always at the room's origin looking towards -z,
@@ -131,14 +152,11 @@ export const SHOT = {
              show: { sticks: 1, ball: 1 } },
   motion:  { scale: .042, at: [3.1, 3.6, 7.0], put: [0, 1.35, -1.70], cut: [1, 1, -4], glass: 1,
              show: { sticks: 1, ball: 1 } },
-  stomach: { scale: .024, at: [0, 0, 0],       put: [0, 1.00, -1.75], cut: [1, 1, -4], glass: 1,
-             show: { mem: 1, skin: 1 } },
-  gut:     { scale: .024, at: [0, 0, 0],       put: [0, 1.00, -1.75], cut: [1, 1, -4], glass: 1,
-             show: { mem: 1, skin: 1 } },
-  blood:   { scale: .024, at: [0, 0, 0],       put: [0, 1.00, -1.75], cut: [1, 1, -4], glass: 1,
-             show: { mem: 1, skin: 1 } },
-  signal:  { scale: .028, at: [0, 0, -22],     put: [0, 1.20, -1.70], cut: [1, 1, -4], glass: 1,
-             show: { mem: 1, skin: 1 } },
+  stomach: { scale: .019, at: [0, -30, 0],     put: [0, 0.60, -2.35], cut: [0, 0, 0], glass: 1, show: {} },
+  gut:     { scale: .026, at: [0, 0, 0],       put: [0, 1.05, -1.70], cut: [1, 1, -4], glass: 1, show: {} },
+  blood:   { scale: .016, at: [0, 0, 0],       put: [0, 1.15, -1.90], cut: [0, 0, 0], glass: 1, show: {} },
+  signal:  { scale: .022, at: [0, 0, -30],     put: [0, 1.15, -1.90], cut: [1, 1, -4], glass: 1,
+             show: { mem: 1, skin: 1, camp: 1 } },
   heart:   { scale: .018, at: [0, 0, 0],       put: [0, 1.10, -2.40], cut: [1, 1, -4], glass: 1,
              show: { mem: 1, skin: 1 } }
 };
@@ -146,6 +164,9 @@ export const SHOT = {
 
 // What is labelled at each station. `fixed` means the name stays on screen; the rest appear when pointed at.
 export function pinsFor(world, id) {
+  if (world instanceof StomachWorld) return stomachPins(world);
+  if (world instanceof BloodWorld) return bloodPins(world);
+  if (world instanceof GutWorld) return gutPins(world);
   const M = world.marks; if (!M) return [];
   const P = [];
   const add = (p, name, sub, o = {}) => { if (p) P.push(Object.assign({ p, name, sub, kind: o.care ? 'care' : 'fact' }, o)); };
@@ -179,7 +200,173 @@ export function pinsFor(world, id) {
 
   if (id === 'signal') {
     add(M.bottom, 'The inner face', 'Where helix six swings outward when the receptor is switched on, opening a slot for the G protein.', { fixed: true, off: [0, .36, 0] });
-    add([0, 70, 0], 'The G protein is not modelled yet', 'No structure of the active human β1 receptor with Gs was reachable here, so this step is drawn, not solved.', { care: true });
+    add([30, -30, -70], 'Cyclic AMP', 'The second messenger. One activated receptor makes thousands of these, which is where the amplification in the cascade comes from. Real structure, C10H12N5O6P.', { fixed: true, off: [0, .34, 0] });
+    add([-40, 40, -60], 'Where it goes', 'Cyclic AMP wakes protein kinase A, which phosphorylates the ion channels that set the pace of the heartbeat.', {});
+    add([0, 70, 0], 'The G protein itself is not here', 'No structure of the active human β1 receptor with its Gs protein was reachable from this workspace, so the coupling step is described rather than shown. The receptor and the messenger are real; the step between them is not drawn.', { care: true });
   }
   return P;
+}
+
+// ---- The bloodstream: albumin, and the drug that is and is not bound to it.
+export class BloodWorld extends World {
+  async build() {
+    const L = ENV.blood, lit = { fogNear: L.near, fogFar: L.far, fog: L.fog };
+    const A = read(await (await fetch('data/albumin.pdb' + (window.REV || '')))?.text?.() ?? '');
+    this.prot = A;
+    this.skin = surface(A, Object.assign({ colour: () => C.albumin, blob: 4, grow: .7, res: .7 }, lit));
+    this.group.add(this.skin);
+
+    const d = read(await (await fetch('data/bisoprolol.pdb' + (window.REV || ''))).text());
+    const dc = a => elemColour(a.e, C.drug);
+    const ao = occlusion(d, { cut: 7 });
+    // seven molecules in the field of view: two held by the albumin, five free, which is near enough the real split
+    this.drugs = new T.Group();
+    const spots = [[26, -18, 10, 1], [-30, 14, -8, 1], [74, 36, 18, 0], [-80, -30, 40, 0],
+                   [40, 86, -36, 0], [-54, 62, 66, 0], [86, -56, -44, 0]];
+    this.free = [];
+    for (const [x, y, z, bound] of spots) {
+      const g = new T.Group();
+      g.add(atoms(d, { ao, material: atomMaterial(Object.assign({ scale: .42 }, lit)), colour: dc }));
+      g.add(bonds(d, Object.assign({ radius: .28, colour: dc }, lit)));
+      g.position.set(x, y, z); g.rotation.set(x, y, z);
+      g.userData.bound = !!bound; g.userData.home = g.position.clone(); g.userData.phase = Math.random() * 7;
+      this.drugs.add(g); if (!bound) this.free.push(g);
+    }
+    this.group.add(this.drugs);
+    this.marks = {
+      albumin: [0, 0, 36], bound: spots[0].slice(0, 3), free: spots[2].slice(0, 3),
+      siteI: [14, -12, 4], siteII: [-18, 10, -6]
+    };
+  }
+  update(dt, now) {
+    if (!this.free) return;
+    for (const g of this.free) {           // the free drug drifts; the bound drug stays put
+      const t = (now || 0) * .0004 + g.userData.phase, h = g.userData.home;
+      g.position.set(h.x + Math.sin(t) * 6, h.y + Math.sin(t * 1.3 + 1) * 6, h.z + Math.cos(t * .8) * 6);
+      g.rotation.y += dt * .25; g.rotation.x += dt * .17;
+    }
+  }
+}
+
+export function bloodPins(world) {
+  const M = world.marks; if (!M) return [];
+  return [
+    { p: M.albumin, name: 'Albumin', sub: 'The most abundant protein in blood, and the one that carries whatever else needs carrying. Human serum albumin, PDB 1AO6.', kind: 'fact', fixed: true, off: [0, .45, 0] },
+    { p: M.bound, name: 'Bound drug', sub: 'About three molecules in ten are held by albumin at any moment. These cannot leave the blood or reach a receptor.', kind: 'fact', fixed: true, off: [0, .32, 0] },
+    { p: M.free, name: 'Free drug', sub: 'The other seven. Only free drug acts. Only free drug is cleared.', kind: 'fact', fixed: true, off: [0, .32, 0] },
+    { p: M.siteI, name: 'Sudlow site I', sub: 'One of the two classic drug pockets on albumin, in subdomain IIA.', kind: 'fact' },
+    { p: M.siteII, name: 'Sudlow site II', sub: 'The other, in subdomain IIIA. Most drugs prefer one or the other.', kind: 'fact' },
+    { p: [0, 0, 120], name: 'The positions here are illustrative', sub: 'Albumin is real coordinates. Where each drug molecule sits is drawn to show the seven-to-three split, not computed.', kind: 'care' }
+  ];
+}
+
+// ---- The duodenum: the same bilayer, without a receptor, and a drug crossing it.
+export class GutWorld extends World {
+  async build() {
+    const L = ENV.mucosa, lit = { fogNear: L.near, fogFar: L.far, fog: L.fog };
+    this.lip = bilayer({ width: 190, depth: 190, seed: 23 });
+    this.mem = atoms(this.lip, { ao: occlusion(this.lip, { cut: 9 }),
+      material: atomMaterial(Object.assign({ scale: .8 }, lit)), colour: LIPID_COLOUR(0x6fc9e8, 0xffc34d, 0xe0924a, 0xd4762e) });
+    this.group.add(this.mem);
+    const d = read(await (await fetch('data/bisoprolol.pdb' + (window.REV || ''))).text());
+    const dc = a => elemColour(a.e, C.drug), ao = occlusion(d, { cut: 7 });
+    this.drugs = new T.Group();
+    // three molecules, caught at three stages of the crossing
+    this.stages = [[-26, 8, 34], [4, -6, 2], [30, 10, -34]];
+    for (const p of this.stages) {
+      const g = new T.Group();
+      g.add(atoms(d, { ao, material: atomMaterial(Object.assign({ scale: .42 }, lit)), colour: dc }));
+      g.add(bonds(d, Object.assign({ radius: .28, colour: dc }, lit)));
+      g.position.set(...p); this.drugs.add(g);
+    }
+    this.group.add(this.drugs);
+    this.orig = this.mem.geometry.getAttribute('iPos').array.slice();
+    this.marks = { lumen: [0, 10, 40], core: [34, 10, 0], cyto: [0, 10, -40],
+      a: this.stages[0], b: this.stages[1], c: this.stages[2] };
+  }
+  cut(axis, sign, at = -4) { MembraneWorld.prototype.cut.call(this, axis, sign, at); }
+  only() { }
+  glass() { }
+}
+
+export function gutPins(world) {
+  const M = world.marks; if (!M) return [];
+  return [
+    { p: M.lumen, name: 'The gut side', sub: 'pH about six here. A larger share of the drug carries no charge at this pH, and the uncharged form is the one that can cross.', kind: 'fact', fixed: true, off: [0, .36, 0] },
+    { p: M.a, name: 'Arriving', sub: 'Bisoprolol in the water outside the cell.', kind: 'fact' },
+    { p: M.b, name: 'Crossing', sub: 'Inside the greasy middle. No pump is moving it; it dissolves through, which is why this is called passive diffusion.', kind: 'fact', fixed: true, off: [0, .34, 0] },
+    { p: M.c, name: 'Through', sub: 'Out the other side, into the cell and on towards the blood. More than eight parts in ten of an oral dose make this journey.', kind: 'fact' },
+    { p: M.core, name: 'The greasy middle', sub: 'A charged molecule will not come in here. That single fact explains most of what pH does to absorption.', kind: 'fact', fixed: true, off: [0, -.38, 0] },
+    { p: [0, 0, 120], name: 'The crossing is drawn, not simulated', sub: 'The three positions show the stages of passive diffusion. They are not frames of a real simulation of this drug crossing a bilayer.', kind: 'care' }
+  ];
+}
+
+// Copy one molecule many times, each with its own place and turn, into a single atom list.
+function copies(A, places) {
+  const out = [];
+  for (const [x, y, z, rx, ry, rz, s = 1] of places) {
+    const cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry), cz = Math.cos(rz), sz = Math.sin(rz);
+    for (const a of A) {
+      let px = a.x * s, py = a.y * s, pz = a.z * s;
+      let t = py * cx - pz * sx; pz = py * sx + pz * cx; py = t;
+      t = px * cy + pz * sy; pz = -px * sy + pz * cy; px = t;
+      t = px * cz - py * sz; py = px * sz + py * cz; px = t;
+      out.push({ e: a.e, x: px + x, y: py + y, z: pz + z, het: true, resn: a.resn, resi: a.resi, chain: a.chain, name: a.name });
+    }
+  }
+  return out;
+}
+const rnd = s => () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
+
+// ---- The stomach: a tablet coming apart in acid.
+export class StomachWorld extends World {
+  async build() {
+    const L = ENV.lumen, lit = { fogNear: L.near, fogFar: L.far, fog: L.fog };
+    const d = read(await (await fetch('data/bisoprolol.pdb' + (window.REV || ''))).text());
+    const w = read(await (await fetch('data/water.pdb' + (window.REV || ''))).text());
+    const r = rnd(5);
+
+    // the solid: molecules packed on a lattice, with the top face already losing some
+    const solid = [], loose = [];
+    for (let i = -4; i <= 4; i++) for (let j = -3; j <= 2; j++) for (let k = -4; k <= 4; k++) {
+      const top = j === 2 || (j === 1 && r() < .45);
+      const p = [i * 13.5 + (r() - .5) * 1.6, j * 11.5 - 18 + (r() - .5) * 1.6, k * 13.5 + (r() - .5) * 1.6,
+                 r() * 6.3, r() * 6.3, r() * 6.3];
+      if (top && r() < .55) continue;                       // dissolved away already
+      (top ? loose : solid).push(p);
+    }
+    // and molecules that have left the surface entirely
+    for (let n = 0; n < 26; n++)
+      loose.push([(r() - .5) * 190, 20 + r() * 110, (r() - .5) * 190, r() * 6.3, r() * 6.3, r() * 6.3]);
+
+    const dc = a => elemColour(a.e, C.drug), dim = a => elemColour(a.e, C.drugDeep);
+    const S = copies(d, solid), F = copies(d, loose);
+    this.tablet = atoms(S, { ao: occlusion(S, { cut: 8 }), material: atomMaterial(Object.assign({ scale: .62 }, lit)), colour: dim });
+    this.looseMol = atoms(F, { ao: occlusion(F, { cut: 8 }), material: atomMaterial(Object.assign({ scale: .52 }, lit)), colour: dc });
+
+    // water, in the quantity that makes the point: the drug is a rarity here
+    const wp = [];
+    for (let n = 0; n < 1100; n++) {
+      const x = (r() - .5) * 230, y = (r() - .5) * 190 + 26, z = (r() - .5) * 230;
+      if (Math.abs(x) < 62 && y < -4 && Math.abs(z) < 62) continue;     // not inside the tablet
+      wp.push([x, y, z, r() * 6.3, r() * 6.3, r() * 6.3]);
+    }
+    const W = copies(w, wp);
+    this.water = atoms(W, { ao: null, material: atomMaterial(Object.assign({ scale: .55 }, lit)), colour: a => a.e === 'O' ? 0x4f9fd8 : 0xcfe4f2 });
+
+    this.group.add(this.tablet, this.looseMol, this.water);
+    this.marks = { tablet: [0, -30, 0], loose: loose[0].slice(0, 3), water: [70, 40, 40], acid: [-70, 50, -40] };
+  }
+  only() { } glass() { } cut() { }
+}
+
+export function stomachPins(world) {
+  const M = world.marks; if (!M) return [];
+  return [
+    { p: M.tablet, name: 'The tablet', sub: 'Bisoprolol molecules packed solid. A tablet is mostly filler and binder; this is the drug inside it.', kind: 'fact', fixed: true, off: [0, .50, 0] },
+    { p: M.loose, name: 'Dissolving', sub: 'Molecules leaving the surface one at a time. Nothing is absorbed until this has happened.', kind: 'fact', fixed: true, off: [0, .34, 0] },
+    { p: M.water, name: 'Water', sub: 'Every speck is one water molecule. Right at the tablet face the drug is crowded; a few micrometres away it is one molecule among millions.', kind: 'fact', fixed: true, off: [0, .30, 0] },
+    { p: M.acid, name: 'pH 1 to 3', sub: 'At this acidity the amine on bisoprolol is protonated and the molecule carries a charge. Charged molecules dissolve well and cross membranes badly.', kind: 'fact' },
+    { p: [0, 150, 0], name: 'The packing is drawn', sub: 'Bisoprolol is a real molecule here, built and energy-minimised. How the molecules stack in a real tablet is not this; no crystal structure is being shown.', kind: 'care' }
+  ];
 }

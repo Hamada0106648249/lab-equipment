@@ -23,8 +23,8 @@ class Plate extends Panel {
 }
 
 export class Labels {
-  constructor(app, group) {
-    this.app = app; this.group = group; this.items = []; this.notes = [];
+  constructor(app) {
+    this.app = app; this.group = null; this.items = []; this.notes = [];
     this.dot = new T.InstancedMesh(new T.SphereGeometry(1, 12, 9),
       new T.MeshBasicMaterial({ color: 0x8fe8e0, toneMapped: false, transparent: true, opacity: .92 }), 64);
     this.dot.frustumCulled = false; this.dot.count = 0; app.scene.add(this.dot);
@@ -36,6 +36,7 @@ export class Labels {
     this.hoverFor = null;
     this.v = new T.Vector3(); this.m = new T.Matrix4();
   }
+  use(group) { this.group = group; }
   // list items: { p:[x,y,z] in model space, name, sub, kind:'fact'|'care', fixed:true to show a permanent plate }
   set(list) {
     for (const n of this.notes) { this.app.scene.remove(n.mesh); if (n.line) this.app.scene.remove(n.line); }
@@ -48,6 +49,7 @@ export class Labels {
       this.app.scene.add(pl.mesh, line);
       this.notes.push({ mesh: pl.mesh, line, it });
     }
+    this.hover.mesh.visible = false; this.hoverFor = null;
     this.dot.count = this.items.length; this.ring.count = this.items.length;
     this.dot.instanceMatrix.needsUpdate = true;
     // the pointer asks for these, in world space
@@ -57,6 +59,7 @@ export class Labels {
   }
   world(p) { return this.v.set(p[0], p[2], -p[1]).applyMatrix4(this.group.matrixWorld).clone(); }
   update() {
+    if (!this.group) return;
     const head = this.app.input.head, S = new T.Vector3(1, 1, 1);
     this.group.updateMatrixWorld();
     this.items.forEach((it, i) => {
