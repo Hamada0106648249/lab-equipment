@@ -8,8 +8,8 @@
 <link rel="icon" href="data:,">
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#dce6ea;color:#14222d;font:17px/1.5 Roboto,system-ui,"Segoe UI",sans-serif}
-canvas{display:block;position:fixed;inset:0}
-#card{position:fixed;left:clamp(16px,4vw,56px);top:50%;transform:translateY(-50%);box-sizing:border-box;width:min(400px,calc(100vw - 32px));max-height:calc(100vh - 24px);overflow:auto;background:#f7f9fa;border-radius:18px;padding:28px 30px;box-shadow:0 14px 50px #0b1a2438}
+canvas{display:block;position:fixed;inset:0;z-index:0}
+#card{position:fixed;z-index:1;left:clamp(16px,4vw,56px);top:50%;transform:translateY(-50%);box-sizing:border-box;width:min(400px,calc(100vw - 32px));max-height:calc(100vh - 24px);overflow:auto;background:#f7f9fa;border-radius:18px;padding:28px 30px;box-shadow:0 14px 50px #0b1a2438}
 h1{font-size:30px;line-height:1.1;letter-spacing:-.015em;margin:0 0 8px}
 p{margin:0 0 16px}
 button,a.b{display:block;box-sizing:border-box;width:100%;margin:0 0 14px;padding:18px;border:0;border-radius:12px;background:#c2540d;color:#fff;font:700 21px Roboto,system-ui,sans-serif;text-align:center;text-decoration:none;cursor:pointer}
@@ -24,7 +24,7 @@ dd{margin:0;font-weight:700;color:#14222d}dd.ok{color:#16845b}dd.bad{color:#b326
 #last{margin:0 0 16px;font-size:15px}#last pre{white-space:pre-wrap;font:14px/1.5 ui-monospace,monospace;margin:8px 0 0}
 </style>
 <script>
-window.BUILD = 'M1.1';
+window.BUILD = 'M1.2';
 // The recorder runs before everything else, so that nothing can fail in silence. The diagnostics panel shows its last three entries.
 (function () {
   var E = window.ERRORS = { total: 0, list: [] };
@@ -72,8 +72,8 @@ window.BUILD = 'M1.1';
   <a id="send" class="b" hidden>Send to my Quest 3</a>
   <p id="note">Loading</p>
   <details id="last" hidden><summary id="last-title"></summary><pre id="last-text"></pre></details>
-  <dl><dt>3D graphics</dt><dd id="s-gl">checking</dd><dt>VR headset</dt><dd id="s-xr">checking</dd><dt>Build</dt><dd>M1.1</dd></dl>
+  <dl><dt>3D graphics</dt><dd id="s-gl">checking</dd><dt>VR headset</dt><dd id="s-xr">checking</dd><dt>Build</dt><dd>M1.2</dd></dl>
 </main>
-<script type="module" src="./m1-1/main.js"></script>
+<script type="module" src="./m1-2/main.js"></script>
 </body>
 </html>

@@ -110,6 +110,7 @@ export class Input {
     if (!slot.source) return;
     this.point(slot, null);
     this.on.lost?.(slot);
+    slot.cursor.visible = false;
     slot.source = null; slot.side = 'none'; slot.isHand = false; slot.was = [];
     slot.stick.x = slot.stick.y = 0; slot.trigger.reset(); slot.squeeze.reset();
   }

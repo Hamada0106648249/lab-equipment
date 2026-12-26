@@ -52,7 +52,7 @@ const input = new Input({
     triggerEnd: slot => { if (slot.isHand) grabber.end(slot); },
     grip: slot => grabber.start(slot),
     gripEnd: slot => grabber.end(slot),
-    lost: slot => grabber.end(slot),
+    lost: slot => { grabber.end(slot); grabber.reach(slot, null); },
     button: name => {
       if (name === 'A' || name === 'X') toggle(panel, { angle: 0, distance: 1, drop: 0.2 });
       if (name === 'B' || name === 'Y') toggle(diagnostics, SIDE);
