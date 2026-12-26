@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>File check</title><link rel="icon" href="data:,">
+<style>body{font:17px/1.5 Roboto,system-ui,sans-serif;margin:32px;color:#14222d;background:#f7f9fa}pre{white-space:pre-wrap}</style></head>
+<body><h1>File check</h1><p id="r">Checking</p><pre id="d"></pre>
+<script type="module">
+// Fetches every file of this build from the server and compares it with the copy that was tested.
+const m = await (await fetch('files.json', { cache: 'no-store' })).json(), names = Object.keys(m.files), wrong = [];
+let good = 0;
+for (const f of names) {
+  try {
+    const r = await fetch(f, { cache: 'no-store' }), h = await crypto.subtle.digest('SHA-256', await r.arrayBuffer());
+    if (r.ok && [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('') === m.files[f]) good++; else wrong.push(`${f}  ${r.status}`);
+  } catch (e) { wrong.push(`${f}  ${e.message}`); }
+}
+document.getElementById('r').textContent = `Build ${m.build}: ${good} of ${names.length} files match the tested copy.`;
+document.getElementById('d').textContent = wrong.join('\n');
+</script></body></html>
