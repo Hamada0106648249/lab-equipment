@@ -303,21 +303,37 @@ export class GutWorld extends World {
     this.orig = this.mem.geometry.getAttribute('iPos').array.slice();
     this.marks = { lumen: [0, 10, 40], core: [34, 10, 0], cyto: [0, 10, -40],
       a: this.stages[0], b: this.stages[1], c: this.stages[2] };
+    this.t0 = 0;
   }
   cut(axis, sign, at = -4) { MembraneWorld.prototype.cut.call(this, axis, sign, at); }
   only() { }
   glass() { }
+  // One crossing takes about half a minute, and the molecule slows in the middle, where the grease is.
+  update(dt, now) {
+    if (!this.drugs) return;
+    const T = 20000, kids = this.drugs.children;
+    kids.forEach((g, i) => {
+      let u = (((now || 0) / T) + i / kids.length) % 1;
+      // ease through the core: most of the time is spent getting in and out of the greasy middle
+      const e = u < .5 ? 2 * u * u : 1 - 2 * (1 - u) * (1 - u);
+      const z = 44 - e * 88;                               // from the gut side, through, and out
+      const x = -26 + e * 56 + Math.sin(u * 12.6) * 3;
+      const y = 8 + Math.sin(u * 9.4 + i) * 5;
+      g.position.set(x, y, z);
+      g.rotation.y += dt * .5; g.rotation.x += dt * .31;
+    });
+  }
 }
 
 export function gutPins(world) {
   const M = world.marks; if (!M) return [];
   return [
     { p: M.lumen, name: 'The gut side', sub: 'pH about six here. A larger share of the drug carries no charge at this pH, and the uncharged form is the one that can cross.', kind: 'fact', fixed: true, off: [0, .36, 0] },
-    { p: M.a, name: 'Arriving', sub: 'Bisoprolol in the water outside the cell.', kind: 'fact' },
+    { p: M.a, name: 'Arriving', sub: 'Bisoprolol in the water outside the cell. Watch one molecule pass this point, then the next.', kind: 'fact' },
     { p: M.b, name: 'Crossing', sub: 'Inside the greasy middle. No pump is moving it; it dissolves through, which is why this is called passive diffusion.', kind: 'fact', fixed: true, off: [0, .34, 0] },
     { p: M.c, name: 'Through', sub: 'Out the other side, into the cell and on towards the blood. More than eight parts in ten of an oral dose make this journey.', kind: 'fact' },
     { p: M.core, name: 'The greasy middle', sub: 'A charged molecule will not come in here. That single fact explains most of what pH does to absorption.', kind: 'fact', fixed: true, off: [0, -.38, 0] },
-    { p: [0, 0, 120], name: 'The crossing is drawn, not simulated', sub: 'The three positions show the stages of passive diffusion. They are not frames of a real simulation of this drug crossing a bilayer.', kind: 'care' }
+    { p: [0, 0, 120], name: 'The crossing is drawn, not simulated', sub: 'The molecules move along a path I chose, slowing in the greasy middle because that is the slow step. It is not a simulation of this drug crossing this bilayer, and no rate should be read from it.', kind: 'care' }
   ];
 }
 
