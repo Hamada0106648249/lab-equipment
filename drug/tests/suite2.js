@@ -29,7 +29,7 @@
       const box = new M2.THREE.Box3().setFromObject(o), c = box.getCenter(D.V());
       const face = kind === 'panel' ? o.localToWorld(D.V(0, 0, 0.02))
         : kind === 'receptor' ? M2.model.localToWorld(D.V(-1, 4, 28))      // the extracellular cap, above the lipids
-        : kind === 'membrane' ? M2.model.localToWorld(D.V(34, 0, 20.85))   // a head group out on the collar
+        : kind === 'membrane' ? M2.model.localToWorld(D.V(26, 0, 20.85))   // a head group out on the collar
         : c;
       D.place(side, D.rest(side), face); await D.step(2); all++;
       const hit = D.slot(side).hit;
@@ -96,7 +96,7 @@
     D.place('right', D.rest('right'), r); await D.step(3);
     await D.trigger('right', true); await D.trigger('right', false); await D.step(3);
     const first = M2.note.mesh.visible ? M2.note.key.split('|')[0] : null;
-    D.place('right', D.rest('right'), M2.model.localToWorld(D.V(30, 0, 20.85))); await D.step(3);
+    D.place('right', D.rest('right'), M2.model.localToWorld(D.V(26, 0, 20.85))); await D.step(3);
     await D.trigger('right', true); await D.trigger('right', false); await D.step(3);
     const second = M2.note.mesh.visible ? M2.note.key.split('|')[0] : null;
     const onlyOne = document.title && M2.note.mesh.visible;

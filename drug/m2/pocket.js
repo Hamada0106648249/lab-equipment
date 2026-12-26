@@ -89,7 +89,7 @@ function stick(atoms, { colour = a => el(a.e)[1], atomScale = 0.30, bondRadius =
 // ---- the bilayer
 // Head groups sit at the measured phosphate-to-phosphate separation, tails fill the hydrophobic belt, and the
 // lipids are left out wherever the receptor already occupies the space.
-function buildMembrane(protein, meta, { radius = 44, perLipid = 65 } = {}) {
+function buildMembrane(protein, meta, { radius = 31, perLipid = 65 } = {}) {
   const half = meta.membrane.headToHead / 2, belt = meta.membrane.belt / 2;
   const step = Math.sqrt(perLipid), wall = protein.filter(a => Math.abs(a.z) < belt + 4), G = grid(wall, 8);
   // One bead per head group, wide enough to cover the area a lipid really occupies. Rows are offset and
