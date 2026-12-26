@@ -8,8 +8,10 @@ import { World, MembraneWorld, BloodWorld, GutWorld, StomachWorld, SignalWorld, 
 import { Labels } from './labels.js';
 import { Voice } from './voice.js';
 import { sky } from './palette.js';
+import { shadowRig } from './shadow.js';
+import { useShadow } from './mol.js';
 
-const VERSION = 1, $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
+const VERSION = 2, $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
 window.REV = '?v=' + VERSION;
 const say = (id, t, cls) => { const e = $('s-' + id); if (e) { e.textContent = t; e.className = cls || ''; } };
 const note = t => { if (!window.failed) $('note').textContent = t; };
@@ -30,13 +32,16 @@ renderer.xr.setFramebufferScaleFactor(quality); renderer.xr.setFoveation(.35);
 document.body.prepend(renderer.domElement);
 renderer.domElement.addEventListener('webglcontextlost', () => fail('the graphics card dropped the picture. Reload the page.'));
 
+// The key light's depth map. Nothing in a station moves once it is framed, so this is drawn
+// once on arrival and read for nothing thereafter.
+const sun = shadowRig(renderer, 2048); useShadow(sun.uniforms);
 const scene = new T.Scene();
 const camera = new T.PerspectiveCamera(64, innerWidth / innerHeight, .02, 60); camera.rotation.order = 'YXZ';
 const rig = new T.Group(); rig.add(camera); scene.add(rig);
 const SKY = sky(scene, ENV.membrane.top, ENV.membrane.bot, 40);
 const SKYBASE = { top: new T.Color(), bot: new T.Color() };
 
-const app = window.app = { T, renderer, scene, camera, rig, version: VERSION, fps: 0, s: 0, k: 0 };
+const app = window.app = { T, renderer, scene, camera, rig, sun, version: VERSION, fps: 0, s: 0, k: 0 };
 new Input(app);
 app.clamp = (x, z) => { const r = Math.hypot(x, z); return r > 1.25 ? [x / r * 1.25, z / r * 1.25] : [x, z]; };
 
@@ -80,6 +85,8 @@ async function enter(i, k) {
   if (w.only) w.only(shot.show || { mem: 1, skin: 1, drug: 1 });
   if (w.wobble) { w.shaking = st.id === 'motion'; w.wobble(w.shaking ? 1 : 0, 0); }
   w.frame(shot.at, shot.scale, shot.put, shot.spin || 0);
+  w.group.updateMatrixWorld(true);
+  app.sunInfo = sun.bake(scene, new T.Box3().setFromObject(w.group));
   const wantBoard = st.id === 'pocket' || st.id === 'energy';
   if (app.board) {
     app.board.put(wantBoard);

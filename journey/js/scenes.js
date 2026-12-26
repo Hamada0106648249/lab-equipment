@@ -9,7 +9,7 @@ import { C, BG, elemColour, sky, byPhobic } from './palette.js';
 export const ENV = {
   lumen:    { top: 0xb8702e, bot: 0x2a1206, fog: 0x7a4418, near: 40, far: 260 },
   mucosa:   { top: 0xd0705e, bot: 0x3a1210, fog: 0x8f4036, near: 40, far: 260 },
-  blood:    { top: 0xc0394a, bot: 0x2a0710, fog: 0x7e1f2e, near: 40, far: 240 },
+  blood:    { top: 0x9e2c3c, bot: 0x1c050b, fog: 0x6d1a27, near: 40, far: 240 },
   membrane: { top: 0x3f86a8, bot: 0x123044, fog: 0x2c5f7e, near: 60, far: 300 },
   cell:     { top: 0x3f9a86, bot: 0x0e2a28, fog: 0x2a6a5e, near: 60, far: 300 },
   heart:    { top: 0xa83c4a, bot: 0x240a10, fog: 0x6e2430, near: 2,  far: 40 }
@@ -35,47 +35,60 @@ export class World {
   update() { }
 }
 
+// Three material families, so a protein does not look like a lipid and neither looks like glass.
+// A protein surface is dry and matte; a lipid is waxy; the small ball-and-stick spheres are
+// polished, which is the convention a reader of pocket figures already knows.
+export const MATTE = lit => Object.assign({ env: .36, spec: .06, rough: .40, fres: .22, keyPower: 1.20, ambPower: .38, fillPower: .18, aoDepth: .82 }, lit);
+export const WAXY = lit => Object.assign({ env: .52, spec: .10, rough: .55, fres: .30, keyPower: .98, ambPower: .26, aoDepth: .90 }, lit);
+export const POLISH = lit => Object.assign({ env: .95, spec: .26, rough: .88, fres: .45 }, lit);
+
 export class MembraneWorld extends World {
   async build() {
     const L = ENV.membrane, lit = { fogNear: L.near, fogFar: L.far, fog: L.fog };
+    const matte = MATTE(lit), waxy = WAXY(lit), polish = POLISH(lit);
     const txt = await (await fetch('data/b1ar.pdb' + (window.REV || ''))).text();
     const A = read(txt); this.prot = A.filter(a => !a.het); this.lig = A.filter(a => a.het);
 
     const occ = footprint(this.prot, { zLo: -20, zHi: 20, clear: 5.0 });
     this.lip = bilayer({ width: 200, depth: 200, occupied: occ, seed: 11 });
     const aoL = occlusion(this.lip, { cut: 9 });
-    this.mem = atoms(this.lip, { ao: aoL, material: atomMaterial(Object.assign({ scale: .8 }, lit)), colour: LIPID_COLOUR() });
+    this.mem = atoms(this.lip, { ao: aoL, material: atomMaterial(Object.assign({ scale: .8 }, waxy)), colour: LIPID_COLOUR() });
 
-    this.skin = surface(this.prot, Object.assign({ colour: () => C.receptor, blob: 5, grow: .5 }, lit));
-    this.drug = atoms(this.lig, { ao: occlusion(A).slice(this.prot.length), material: atomMaterial(lit),
+    this.skin = surface(this.prot, Object.assign({ colour: () => C.receptor, blob: 5, grow: .5 }, matte));
+    this.drug = atoms(this.lig, { ao: occlusion(A).slice(this.prot.length), material: atomMaterial(polish),
       colour: a => elemColour(a.e, C.drug) });
 
     // A bowl of just the pocket, so the binding site can be seen without the rest of the receptor in the way.
     const c = [0, 1, 2].map(k => this.lig.reduce((t, a) => t + a['xyz'[k]], 0) / this.lig.length);
     const near = this.prot.filter(a => (a.x - c[0]) ** 2 + (a.y - c[1]) ** 2 + (a.z - c[2]) ** 2 < 12.5 * 12.5);
     // only the far wall is drawn, so it reads as a bowl the ligands sit in rather than a bag around them
-    this.bowl = surface(near, Object.assign({ colour: () => C.receptor, blob: 5, grow: .5, side: T.BackSide, opacity: .92 }, lit));
+    this.bowl = surface(near, Object.assign({ colour: () => C.receptor, blob: 5, grow: .5, side: T.BackSide, opacity: .92 }, matte));
+    // The cavity wall behind the ligand. Model +y points away from the visitor once the station is
+    // framed, so keeping that half gives a solid back to the pocket without walling the view in.
+    // Without it the binding site hangs in an empty blue void and reads as scattered beads.
+    const back = this.prot.filter(a => (a.x - c[0]) ** 2 + (a.y - c[1]) ** 2 + (a.z - c[2]) ** 2 < 17 * 17 && a.y > c[1] - 1.5);
+    this.wall = surface(back, Object.assign({ colour: () => 0xc7bfe4, blob: 5, grow: .5, opacity: 1, keyPower: 1.25, ambPower: .46, fillPower: .20 }, matte));
     // The residues that actually hold the drug, in ball and stick, which is the language a pocket figure speaks.
     const KEY = [1134, 1135, 1138, 1139, 1142, 1143, 1218, 1220, 1224, 1225, 1228, 1229, 1232, 1337, 1340, 1341, 1344, 1363, 1367];
     const KS = new Set(KEY), key = this.prot.filter(a => KS.has(a.resi));
     const kc = a => elemColour(a.e, 0x9a90c8);          // pocket residues take the receptor's own colour family
     this.sticks = new T.Group();
-    this.sticks.add(atoms(key, { ao: occlusion(key, { cut: 7 }), material: atomMaterial(Object.assign({ scale: .30 }, lit)), colour: kc }));
-    this.sticks.add(bonds(key, Object.assign({ radius: .19, colour: kc }, lit)));
+    this.sticks.add(atoms(key, { ao: occlusion(key, { cut: 7 }), material: atomMaterial(Object.assign({ scale: .30 }, polish)), colour: kc }));
+    this.sticks.add(bonds(key, Object.assign({ radius: .19, colour: kc }, polish)));
     // the ligand a little fatter, so the eye goes to it first
     const dc = a => elemColour(a.e, C.drug);
     this.ball = new T.Group();
-    this.ball.add(atoms(this.lig, { ao: occlusion(this.lig, { cut: 7 }), material: atomMaterial(Object.assign({ scale: .38 }, lit)), colour: dc }));
-    this.ball.add(bonds(this.lig, Object.assign({ radius: .26, colour: dc }, lit)));
+    this.ball.add(atoms(this.lig, { ao: occlusion(this.lig, { cut: 7 }), material: atomMaterial(Object.assign({ scale: .38 }, polish)), colour: dc }));
+    this.ball.add(bonds(this.lig, Object.assign({ radius: .26, colour: dc }, polish)));
 
-    this.group.add(this.mem, this.skin, this.drug, this.bowl, this.sticks, this.ball);
+    this.group.add(this.mem, this.skin, this.drug, this.bowl, this.wall, this.sticks, this.ball);
     this.orig = this.mem.geometry.getAttribute('iPos').array.slice();
     // the docked bisoprolol pose, so the computed answer can be seen beside the measured one
     const bd = read(await (await fetch('data/bisoprolol_docked.pdb' + (window.REV || ''))).text());
     const bc = a => elemColour(a.e, 0xff5fa8);          // the computed pose, in a colour nothing else uses
     this.dock = new T.Group();
-    this.dock.add(atoms(bd, { ao: occlusion(bd, { cut: 7 }), material: atomMaterial(Object.assign({ scale: .36 }, lit)), colour: bc }));
-    this.dock.add(bonds(bd, Object.assign({ radius: .24, colour: bc }, lit)));
+    this.dock.add(atoms(bd, { ao: occlusion(bd, { cut: 7 }), material: atomMaterial(Object.assign({ scale: .36 }, polish)), colour: bc }));
+    this.dock.add(bonds(bd, Object.assign({ radius: .24, colour: bc }, polish)));
     this.dock.visible = false; this.group.add(this.dock);
     this.dockCentre = [0, 1, 2].map(k => bd.reduce((t, a) => t + a['xyz'[k]], 0) / bd.length);
 
@@ -86,8 +99,8 @@ export class MembraneWorld extends World {
     this.campHomes = [];
     for (let n = 0; n < 22; n++) {
       const g = new T.Group();
-      g.add(atoms(camp, { ao: cao, material: atomMaterial(Object.assign({ scale: .40 }, lit)), colour: cc }));
-      g.add(bonds(camp, Object.assign({ radius: .26, colour: cc }, lit)));
+      g.add(atoms(camp, { ao: cao, material: atomMaterial(Object.assign({ scale: .40 }, polish)), colour: cc }));
+      g.add(bonds(camp, Object.assign({ radius: .26, colour: cc }, polish)));
       const p = new T.Vector3((rr2() - .5) * 120, (rr2() - .5) * 120, -34 - rr2() * 70);
       g.position.copy(p); this.campHomes.push(p.clone()); this.camp.add(g);
     }
@@ -141,7 +154,7 @@ export class MembraneWorld extends World {
   }
   only(what) {   // which parts this station shows
     this.mem.visible = !!what.mem; this.skin.visible = !!what.skin;
-    this.bowl.visible = !!what.bowl; this.sticks.visible = !!what.sticks;
+    this.bowl.visible = !!what.bowl; this.wall.visible = !!what.wall; this.sticks.visible = !!what.sticks;
     this.ball.visible = !!what.ball; this.drug.visible = !!what.drug; this.camp.visible = !!what.camp; this.dock.visible = !!what.dock;
   }
   update(dt, now) {
@@ -168,11 +181,11 @@ export const SHOT = {
   surface: { scale: .024, at: [0, 0, 0],       put: [0, 1.00, -1.75], cut: [1, 1, -4], glass: 1,
              show: { mem: 1, skin: 1 } },
   pocket:  { scale: .052, at: [3.1, 3.6, 9.2], put: [0, 1.78, -1.66], cut: [1, 1, -4], glass: 1,
-             show: { sticks: 1, ball: 1, dock: 1 } },
+             show: { sticks: 1, ball: 1, dock: 1, wall: 1 } },
   energy:  { scale: .052, at: [3.1, 3.6, 9.2], put: [0, 1.78, -1.66], cut: [1, 1, -4], glass: 1,
-             show: { sticks: 1, ball: 1, dock: 1 } },
+             show: { sticks: 1, ball: 1, dock: 1, wall: 1 } },
   motion:  { scale: .062, at: [3.1, 3.6, 7.0], put: [0, 1.35, -1.75], cut: [1, 1, -4], glass: 1,
-             show: { sticks: 1, ball: 1 } },
+             show: { sticks: 1, ball: 1, wall: 1 } },
   stomach: { scale: .019, at: [0, -30, 0],     put: [0, 0.60, -2.35], cut: [0, 0, 0], glass: 1, show: {} },
   gut:     { scale: .026, at: [0, 0, 0],       put: [0, 1.05, -1.70], cut: [1, 1, -4], glass: 1, show: {} },
   blood:   { scale: .016, at: [0, 0, 0],       put: [0, 1.15, -1.90], cut: [0, 0, 0], glass: 1, show: {} },
@@ -234,9 +247,10 @@ export function pinsFor(world, id) {
 export class BloodWorld extends World {
   async build() {
     const L = ENV.blood, lit = { fogNear: L.near, fogFar: L.far, fog: L.fog };
+    const matte = MATTE(lit), waxy = WAXY(lit), polish = POLISH(lit);
     const A = read(await (await fetch('data/albumin.pdb' + (window.REV || '')))?.text?.() ?? '');
     this.prot = A;
-    this.skin = surface(A, Object.assign({ colour: () => C.albumin, blob: 4, grow: .7, res: .7 }, lit));
+    this.skin = surface(A, Object.assign({ colour: () => C.albumin, blob: 4, grow: .7, res: .7, keyPower: 1.35, ambPower: .42 }, matte));
     this.group.add(this.skin);
 
     const d = read(await (await fetch('data/bisoprolol.pdb' + (window.REV || ''))).text());
@@ -249,8 +263,8 @@ export class BloodWorld extends World {
     this.free = [];
     for (const [x, y, z, bound] of spots) {
       const g = new T.Group();
-      g.add(atoms(d, { ao, material: atomMaterial(Object.assign({ scale: .42 }, lit)), colour: dc }));
-      g.add(bonds(d, Object.assign({ radius: .28, colour: dc }, lit)));
+      g.add(atoms(d, { ao, material: atomMaterial(Object.assign({ scale: .42 }, polish)), colour: dc }));
+      g.add(bonds(d, Object.assign({ radius: .28, colour: dc }, polish)));
       g.position.set(x, y, z); g.rotation.set(x, y, z);
       g.userData.bound = !!bound; g.userData.home = g.position.clone(); g.userData.phase = Math.random() * 7;
       this.drugs.add(g); if (!bound) this.free.push(g);
@@ -287,9 +301,10 @@ export function bloodPins(world) {
 export class GutWorld extends World {
   async build() {
     const L = ENV.mucosa, lit = { fogNear: L.near, fogFar: L.far, fog: L.fog };
+    const matte = MATTE(lit), waxy = WAXY(lit), polish = POLISH(lit);
     this.lip = bilayer({ width: 190, depth: 190, seed: 23 });
     this.mem = atoms(this.lip, { ao: occlusion(this.lip, { cut: 9 }),
-      material: atomMaterial(Object.assign({ scale: .8 }, lit)), colour: LIPID_COLOUR(0x6fc9e8, 0xffc34d, 0xe0924a, 0xd4762e) });
+      material: atomMaterial(Object.assign({ scale: .8 }, waxy)), colour: LIPID_COLOUR(0x6fc9e8, 0xffc34d, 0xe0924a, 0xd4762e) });
     this.group.add(this.mem);
     const d = read(await (await fetch('data/bisoprolol.pdb' + (window.REV || ''))).text());
     const dc = a => elemColour(a.e, C.drug), ao = occlusion(d, { cut: 7 });
@@ -298,8 +313,8 @@ export class GutWorld extends World {
     this.stages = [[-26, 8, 34], [4, -6, 2], [30, 10, -34]];
     for (const p of this.stages) {
       const g = new T.Group();
-      g.add(atoms(d, { ao, material: atomMaterial(Object.assign({ scale: .42 }, lit)), colour: dc }));
-      g.add(bonds(d, Object.assign({ radius: .28, colour: dc }, lit)));
+      g.add(atoms(d, { ao, material: atomMaterial(Object.assign({ scale: .42 }, polish)), colour: dc }));
+      g.add(bonds(d, Object.assign({ radius: .28, colour: dc }, polish)));
       g.position.set(...p); this.drugs.add(g);
     }
     this.group.add(this.drugs);
@@ -361,6 +376,7 @@ const rnd = s => () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
 export class StomachWorld extends World {
   async build() {
     const L = ENV.lumen, lit = { fogNear: L.near, fogFar: L.far, fog: L.fog };
+    const matte = MATTE(lit), waxy = WAXY(lit), polish = POLISH(lit);
     const d = read(await (await fetch('data/bisoprolol.pdb' + (window.REV || ''))).text());
     const w = read(await (await fetch('data/water.pdb' + (window.REV || ''))).text());
     const r = rnd(5);
@@ -380,8 +396,8 @@ export class StomachWorld extends World {
 
     const dc = a => elemColour(a.e, C.drug), dim = a => elemColour(a.e, C.drugDeep);
     const S = copies(d, solid), F = copies(d, loose);
-    this.tablet = atoms(S, { ao: occlusion(S, { cut: 8 }), material: atomMaterial(Object.assign({ scale: .62 }, lit)), colour: dim });
-    this.looseMol = atoms(F, { ao: occlusion(F, { cut: 8 }), material: atomMaterial(Object.assign({ scale: .52 }, lit)), colour: dc });
+    this.tablet = atoms(S, { ao: occlusion(S, { cut: 8 }), material: atomMaterial(Object.assign({ scale: .62 }, polish)), colour: dim });
+    this.looseMol = atoms(F, { ao: occlusion(F, { cut: 8 }), material: atomMaterial(Object.assign({ scale: .52 }, polish)), colour: dc });
 
     // water, in the quantity that makes the point: the drug is a rarity here
     const wp = [];
@@ -391,7 +407,7 @@ export class StomachWorld extends World {
       wp.push([x, y, z, r() * 6.3, r() * 6.3, r() * 6.3]);
     }
     const W = copies(w, wp);
-    this.water = atoms(W, { ao: null, material: atomMaterial(Object.assign({ scale: .55 }, lit)), colour: a => a.e === 'O' ? 0x4f9fd8 : 0xcfe4f2 });
+    this.water = atoms(W, { ao: null, material: atomMaterial(Object.assign({ scale: .55 }, POLISH(lit))), colour: a => a.e === 'O' ? 0x4f9fd8 : 0xcfe4f2 });
 
     this.group.add(this.tablet, this.looseMol, this.water);
     this.marks = { tablet: [0, -30, 0], loose: loose[0].slice(0, 3), water: [70, 40, 40], acid: [-70, 50, -40] };
@@ -414,6 +430,7 @@ export function stomachPins(world) {
 export class SignalWorld extends World {
   async build() {
     const L = ENV.cell, lit = { fogNear: L.near, fogFar: L.far, fog: L.fog };
+    const matte = MATTE(lit), waxy = WAXY(lit), polish = POLISH(lit);
     const all = read(await (await fetch('data/b1ar_active.pdb' + (window.REV || ''))).text());
     const rec = all.filter(a => a.chain === 'R' && !a.het);
     const ga = all.filter(a => a.chain === 'A'), gb = all.filter(a => a.chain === 'B'), gg = all.filter(a => a.chain === 'G');
@@ -423,10 +440,10 @@ export class SignalWorld extends World {
     const occ = footprint(rec, { zLo: -20, zHi: 20, clear: 5.0 });
     this.lip = bilayer({ width: 170, depth: 170, occupied: occ, seed: 17 });
     this.mem = atoms(this.lip, { ao: occlusion(this.lip, { cut: 9 }),
-      material: atomMaterial(Object.assign({ scale: .8 }, lit)), colour: LIPID_COLOUR() });
+      material: atomMaterial(Object.assign({ scale: .8 }, waxy)), colour: LIPID_COLOUR() });
     this.orig = this.mem.geometry.getAttribute('iPos').array.slice();
 
-    const skin = (A, col) => surface(A, Object.assign({ colour: () => col, blob: 4, grow: .62, res: .75 }, lit));
+    const skin = (A, col) => surface(A, Object.assign({ colour: () => col, blob: 4, grow: .62, res: .75 }, matte));
     this.skinR = skin(rec, C.receptor);
     this.skinA = skin(ga, C.gprotein);
     this.skinB = skin(gb, 0x3f86c8);
@@ -434,8 +451,8 @@ export class SignalWorld extends World {
 
     const ic = a => elemColour(a.e, C.camp);
     this.iso = new T.Group();
-    this.iso.add(atoms(iso, { ao: occlusion(iso, { cut: 7 }), material: atomMaterial(Object.assign({ scale: .40 }, lit)), colour: ic }));
-    this.iso.add(bonds(iso, Object.assign({ radius: .26, colour: ic }, lit)));
+    this.iso.add(atoms(iso, { ao: occlusion(iso, { cut: 7 }), material: atomMaterial(Object.assign({ scale: .40 }, polish)), colour: ic }));
+    this.iso.add(bonds(iso, Object.assign({ radius: .26, colour: ic }, polish)));
 
     // the resting position of helix six, as a ghost, so the swing can be seen rather than described
     const old = read(await (await fetch('data/b1ar.pdb' + (window.REV || ''))).text());

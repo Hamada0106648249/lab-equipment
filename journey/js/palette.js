@@ -5,7 +5,7 @@ import * as T from '../lib/three.min.js';
 
 export const C = {
   drug: 0x2fe3cf, drugDeep: 0x14a89a, drugGlow: 0x7ffff0,
-  albumin: 0xe0689e, receptor: 0x9b6cf5, gprotein: 0xf2604a, enzyme: 0xe0a62c,
+  albumin: 0xf4a8c2, receptor: 0xa87df8, gprotein: 0xf2604a, enzyme: 0xe0a62c,
   membrane: 0xe8a33d, membraneTail: 0xc77a21, water: 0x2f6f9e,
   acid: 0xd4573a, mucosa: 0xe8705f, blood: 0xb32437, cell: 0xd9a0b4,
   camp: 0xffd34d, atp: 0xff8a3d, calcium: 0x9effa0,
@@ -39,9 +39,14 @@ export function sky(scene, top, bottom, radius = 900) {
   const g = new T.SphereGeometry(radius, 24, 16);
   const m = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false,
     uniforms: { uTop: { value: new T.Color(top) }, uBot: { value: new T.Color(bottom) } },
-    vertexShader: 'varying float h; void main(){ h = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `uniform vec3 uTop, uBot; varying float h;
-      void main(){ gl_FragColor = vec4(mix(uBot, uTop, smoothstep(-0.55, 0.75, h)), 1.0);
+    vertexShader: 'varying float h; varying vec3 vDir; void main(){ vDir = normalize(position); h = vDir.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: `uniform vec3 uTop, uBot; varying float h; varying vec3 vDir;
+      void main(){
+        vec3 c = mix(uBot, uTop, smoothstep(-0.9, 0.55, h));
+        c += uTop * smoothstep(0.75, -0.1, abs(h)) * 0.35;
+        float s = max(dot(normalize(vDir), normalize(vec3(-0.42, 0.74, 0.52))), 0.0);
+        c += uTop * pow(s, 6.0) * 0.55;
+        gl_FragColor = vec4(c, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment> }` });
   const s = new T.Mesh(g, m); s.frustumCulled = false; s.renderOrder = -1; scene.add(s); return s;

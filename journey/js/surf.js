@@ -128,7 +128,7 @@ varying vec3 vN, vW, vCol; varying float vAo, vD;
 void main() {
   vec3 n = normalize(vN), v = normalize(uEye - vW);
   if (!gl_FrontFacing) n = -n;
-  vec3 lit = depthCue(shadeAtom(vCol, n, v, max(dot(n, v), 0.0), vAo), vD);
+  vec3 lit = depthCue(shadeLit(vCol, n, v, max(dot(n, v), 0.0), vAo, litBy(vW, n, dot(n, normalize(KEYDIR)))), vD);
   gl_FragColor = vec4(lit, uOpacity);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -165,6 +165,10 @@ export function surface(A, o = {}) {
   g.setIndex(new T.BufferAttribute(indices, 1));
   g.computeBoundingSphere();
   const mesh = new T.Mesh(g, o.material ?? surfaceMaterial(o));
-  mesh.userData = { ms: Math.round(performance.now() - t0), vertices: positions.length / 3, triangles: indices.length / 3, grid: [D.nx, D.ny, D.nz] };
+  // a transparent surface should not black out what is behind it, so only an opaque one casts
+  if ((o.opacity ?? 1) > .92) mesh.userData.depth = new T.ShaderMaterial({ vertexShader: VERT, fragmentShader:
+    'precision highp float; varying vec3 vN, vW, vCol; varying float vAo, vD; void main(){ gl_FragColor = vec4(gl_FragCoord.z, 0.0, 0.0, 1.0); }',
+    side: o.side ?? T.DoubleSide, uniforms: o.material ? o.material.uniforms : surfaceMaterial(o).uniforms });
+  mesh.userData = Object.assign(mesh.userData || {}, { ms: Math.round(performance.now() - t0), vertices: positions.length / 3, triangles: indices.length / 3, grid: [D.nx, D.ny, D.nz] });
   return mesh;
 }

@@ -2,6 +2,7 @@
 // Atoms are drawn as true spheres: one flat square per atom, and the fragment shader
 // intersects the view ray with the sphere and writes its own depth. No facets at any distance.
 import * as T from '../lib/three.min.js';
+import { SHADOW_GLSL } from './shadow.js';
 
 // van der Waals radius in angstrom, colour
 export const EL = {
@@ -105,26 +106,71 @@ export function occlusion(A, o = {}) {
 
 // Shared lighting, so every representation in the scene is lit by the same studio set-up.
 export const LIGHT = /* glsl */`
-uniform vec3 uKey, uFill, uBack, uRim, uSky, uGround, uFog; uniform vec2 uFogRange; uniform float uGloss, uRimPow, uAoDepth, uSpec, uSat;
+`+SHADOW_GLSL+`
+
+uniform vec3 uKey, uFill, uBack, uRim, uSky, uGround, uFog; uniform vec2 uFogRange;
+uniform float uGloss, uRimPow, uAoDepth, uSpec, uSat, uEnv, uRough, uFres;
 const vec3 KEYDIR = vec3(-0.42, 0.74, 0.52), FILLDIR = vec3(0.68, -0.12, 0.36), BACKDIR = vec3(0.1, 0.25, -0.95);
-vec3 shadeAtom(vec3 col, vec3 nw, vec3 vw, float rimT, float aoIn) {
-  float ao = mix(1.0, aoIn, uAoDepth), shade = 0.12 + 0.88 * ao;
+
+// What the surroundings look like in a given direction. The scene has no cube map, so the sky is
+// evaluated analytically: a vertical gradient with the key light sitting in it as a soft disc.
+vec3 envSample(vec3 d) {
+  float h = d.y;
+  vec3 c = mix(uGround, uSky, smoothstep(-0.9, 0.55, h));
+  c += uSky * smoothstep(0.75, -0.1, abs(h)) * 0.35;              // a brighter band at the horizon, as a room has
+  float s = max(dot(d, normalize(KEYDIR)), 0.0);
+  c += uKey * (pow(s, 120.0) * 2.2 + pow(s, 6.0) * 0.45);         // the key light, seen in the reflection
+  float f = max(dot(d, normalize(FILLDIR)), 0.0);
+  c += uFill * pow(f, 5.0) * 0.8;
+  return c;
+}
+
+vec3 shadeLit(vec3 col, vec3 nw, vec3 vw, float rimT, float aoIn, float sun) {
+  float ao = mix(1.0, aoIn, uAoDepth), shade = (0.10 + 0.90 * ao) * mix(0.34, 1.0, sun);
+  float ndv = max(dot(nw, vw), 1e-4);
   vec3 kd = normalize(KEYDIR), fd = normalize(FILLDIR), bd = normalize(BACKDIR);
-  vec3 lit = mix(uGround, uSky, nw.y * 0.5 + 0.5) * ao * ao;
-  lit += uKey * max(dot(nw, kd), 0.0) * shade;
-  lit += uFill * max(dot(nw, fd), 0.0) * (0.4 + 0.6 * ao);
-  lit += uBack * max(dot(nw, bd), 0.0) * ao;
-  lit *= col;
-  lit += uKey * pow(max(dot(nw, normalize(kd + vw)), 0.0), uGloss) * 0.5 * shade;
-  lit += uRim * pow(1.0 - rimT, uRimPow) * (0.3 + 0.7 * ao);
-  return mix(vec3(dot(lit, vec3(0.2126, 0.7152, 0.0722))), lit, uSat);   // hold the colour that bright light would otherwise wash out
+
+  vec3 irr = mix(uGround, uSky, nw.y * 0.5 + 0.5) * ao * ao;
+  irr += uKey * max(dot(nw, kd), 0.0) * shade;
+  irr += uFill * max(dot(nw, fd), 0.0) * (0.35 + 0.65 * ao);
+  irr += uBack * max(dot(nw, bd), 0.0) * ao;
+  vec3 lit = col * irr;
+
+  // A real object reflects what is around it, and reflects more of it at a glancing angle.
+  // This is what the old hand-drawn rim light was standing in for.
+  // a protein is not polished: the reflection is blurred towards the normal, and the grazing
+  // brightening is held well below what a mirror would give
+  float F = 0.030 + uFres * pow(1.0 - ndv, 5.0);
+  vec3 refl = normalize(mix(nw, reflect(-vw, nw), uRough));
+  lit += envSample(refl) * F * uEnv * (0.22 + 0.78 * ao);
+  lit += uKey * pow(max(dot(nw, normalize(kd + vw)), 0.0), uGloss) * uSpec * shade;
+
+  return mix(vec3(dot(lit, vec3(0.2126, 0.7152, 0.0722))), lit, uSat);
+}
+vec3 shadeAtom(vec3 col, vec3 nw, vec3 vw, float rimT, float aoIn) { return shadeLit(col, nw, vw, rimT, aoIn, 1.0); }
+
+// How much of the sky a point loses to one neighbouring sphere. Used for the darkening you see
+// where two atoms meet, which is the main thing that makes a space-filling model look solid.
+float occSphere(vec3 p, vec3 n, vec3 c, float r) {
+  if (r <= 0.0) return 0.0;
+  vec3 d = c - p; float l2 = max(dot(d, d), 1e-4), l = sqrt(l2);
+  float sn = min(1.0, r / l);
+  return (1.0 - sqrt(max(0.0, 1.0 - sn * sn))) * max(dot(n, d / l), 0.0);
 }
 vec3 depthCue(vec3 lit, float dist) { return mix(lit, uFog, clamp((dist - uFogRange.x) / max(uFogRange.y - uFogRange.x, 0.001), 0.0, 1.0)); }
 `;
 
+// One rig lights the whole scene, so every material shares these uniform objects by reference
+// and a single bake reaches all of them.
+export let SHADOW_UNIFORMS = {
+  uShadow: { value: null }, uShadowMat: { value: new T.Matrix4() },
+  uShadowTexel: { value: new T.Vector2(1, 1) }, uShadowOn: { value: 0 }, uShadowBias: { value: .0016 }
+};
+export function useShadow(u) { for (const k in SHADOW_UNIFORMS) if (u[k]) SHADOW_UNIFORMS[k] = u[k]; }
+
 export const LIGHT_UNIFORMS = o => {
   const C = (h, k) => new T.Color(h).multiplyScalar(k);
-  return {
+  return Object.assign({}, SHADOW_UNIFORMS, {
     uKey: { value: C(o.key ?? 0xfff4e4, o.keyPower ?? 0.88) },
     uFill: { value: C(o.fill ?? 0x9ec4ff, o.fillPower ?? 0.10) },
     uBack: { value: C(o.back ?? 0xbcd8ff, o.backPower ?? 0.08) },
@@ -132,14 +178,15 @@ export const LIGHT_UNIFORMS = o => {
     uSky: { value: C(o.sky ?? 0xbcd2ee, o.ambPower ?? 0.22) },
     uGround: { value: C(o.ground ?? 0x4a5566, o.ambPower ?? 0.22) },
     uFog: { value: new T.Color(o.fog ?? 0x0b1118) }, uFogRange: { value: new T.Vector2(o.fogNear ?? 40, o.fogFar ?? 160) },
-    uSpec: { value: o.spec ?? 0.12 }, uSat: { value: o.sat ?? 1.2 }, uGloss: { value: o.gloss ?? 38 }, uRimPow: { value: o.rimSharp ?? 3.0 }, uAoDepth: { value: o.aoDepth ?? 1 }
-  };
+    uSpec: { value: o.spec ?? 0.10 }, uEnv: { value: o.env ?? 0.80 }, uRough: { value: o.rough ?? 0.58 }, uFres: { value: o.fres ?? 0.38 }, uSat: { value: o.sat ?? 1.2 }, uGloss: { value: o.gloss ?? 38 }, uRimPow: { value: o.rimSharp ?? 3.0 }, uAoDepth: { value: o.aoDepth ?? 1 }
+  });
 };
 
 const VERT = /* glsl */`
 attribute vec3 iPos; attribute vec3 iCol; attribute vec2 iRadAo; attribute float iAmp;
+attribute vec4 iNbA, iNbB, iNbC, iNbD;
 uniform float uScale, uGrow, uWobble, uTime;
-varying vec3 vCen, vCol, vRay; varying float vRad, vAo;
+varying vec3 vCen, vCol, vRay; varying float vRad, vAo; varying vec4 vNA, vNB, vNC, vND;
 void main() {
   float s = length(modelViewMatrix[0].xyz);
   vec3 jig = iPos;
@@ -148,6 +195,9 @@ void main() {
                                  sin(uTime * 2.7 + iPos.z * 5.9 + iPos.x)) * iAmp * uWobble;
   vec4 mv = modelViewMatrix * vec4(jig, 1.0);
   vCen = mv.xyz; vRad = iRadAo.x * uScale * s; vAo = iRadAo.y; vCol = iCol;
+  mat3 mv3 = mat3(modelViewMatrix);
+  vNA = vec4(mv3 * iNbA.xyz, iNbA.w * uScale * s); vNB = vec4(mv3 * iNbB.xyz, iNbB.w * uScale * s);
+  vNC = vec4(mv3 * iNbC.xyz, iNbC.w * uScale * s); vND = vec4(mv3 * iNbD.xyz, iNbD.w * uScale * s);
   vRay = mv.xyz + vec3(position.xy * vRad * uGrow, 0.0);
   gl_Position = projectionMatrix * vec4(vRay, 1.0);
 }`;
@@ -157,14 +207,20 @@ precision highp float;
 uniform mat4 projectionMatrix;
 uniform mat3 uToWorld;
 ${LIGHT}
-varying vec3 vCen, vCol, vRay; varying float vRad, vAo;
+varying vec3 vCen, vCol, vRay; varying float vRad, vAo; varying vec4 vNA, vNB, vNC, vND;
+uniform float uContact;
 void main() {
   vec3 rd = normalize(vRay);
   float b = dot(rd, vCen), c = dot(vCen, vCen) - vRad * vRad, h = b * b - c;
   if (h < 0.0) discard;
   float t = b - sqrt(h);
   vec3 hit = rd * t, n = (hit - vCen) / vRad, v = -rd;
-  vec3 lit = depthCue(shadeAtom(vCol, normalize(uToWorld * n), normalize(uToWorld * v), max(dot(n, v), 0.0), vAo), -hit.z);
+  vec3 nw = normalize(uToWorld * n), wp = cameraPosition + uToWorld * hit;
+  float cont = occSphere(hit, n, vCen + vNA.xyz, vNA.w) + occSphere(hit, n, vCen + vNB.xyz, vNB.w)
+             + occSphere(hit, n, vCen + vNC.xyz, vNC.w) + occSphere(hit, n, vCen + vND.xyz, vND.w);
+  float ao = vAo * clamp(1.0 - cont * uContact, 0.06, 1.0);
+  float sun = litBy(wp, nw, dot(nw, normalize(KEYDIR)));
+  vec3 lit = depthCue(shadeLit(vCol, nw, normalize(uToWorld * v), max(dot(n, v), 0.0), ao, sun), -hit.z);
   gl_FragColor = vec4(lit, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -175,11 +231,50 @@ void main() {
 export function atomMaterial(o = {}) {
   const m = new T.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG,
-    uniforms: Object.assign({ uScale: { value: o.scale ?? 1 }, uGrow: { value: 1.18 }, uWobble: { value: 0 }, uTime: { value: 0 }, uToWorld: { value: new T.Matrix3() } }, LIGHT_UNIFORMS(o))
+    uniforms: Object.assign({ uScale: { value: o.scale ?? 1 }, uGrow: { value: 1.18 }, uWobble: { value: 0 }, uTime: { value: 0 }, uContact: { value: o.contact ?? 1.15 }, uToWorld: { value: new T.Matrix3() } }, LIGHT_UNIFORMS(o))
   });
   m.extensions = { fragDepth: true };
   m.onBeforeRender = (r, s, cam) => m.uniforms.uToWorld.value.setFromMatrix4(cam.matrixWorld);
   return m;
+}
+
+const DVERT = /* glsl */`
+attribute vec3 iPos; attribute vec2 iRadAo;
+uniform float uScale, uGrow;
+varying vec3 vCen, vRay; varying float vRad;
+void main() {
+  float s = length(modelViewMatrix[0].xyz);
+  vec4 mv = modelViewMatrix * vec4(iPos, 1.0);
+  vCen = mv.xyz; vRad = iRadAo.x * uScale * s;
+  vRay = mv.xyz + vec3(position.xy * vRad * uGrow, 0.0);
+  gl_Position = projectionMatrix * vec4(vRay, 1.0);
+}`;
+const DFRAG = /* glsl */`
+precision highp float;
+uniform mat4 projectionMatrix;
+varying vec3 vCen, vRay; varying float vRad;
+void main() {
+  vec3 rd = normalize(vRay);
+  float b = dot(rd, vCen), c = dot(vCen, vCen) - vRad * vRad, h = b * b - c;
+  if (h < 0.0) discard;
+  vec3 hit = rd * (b - sqrt(h));
+  vec4 cl = projectionMatrix * vec4(hit, 1.0);
+  float z = cl.z / cl.w;
+  gl_FragColor = vec4(z * 0.5 + 0.5, 0.0, 0.0, 1.0);
+  gl_FragDepthEXT = 0.5 + 0.5 * z;
+}`;
+export function atomDepthMaterial(src) {
+  const m = new T.ShaderMaterial({ vertexShader: DVERT, fragmentShader: DFRAG,
+    uniforms: { uScale: src.uniforms.uScale, uGrow: src.uniforms.uGrow } });
+  m.extensions = { fragDepth: true };
+  return m;
+}
+const BDFRAG = `precision highp float;
+varying vec3 vN, vCol, vW; varying float vD;
+void main() { gl_FragColor = vec4(gl_FragCoord.z, 0.0, 0.0, 1.0); }`;
+export function bondDepthMaterial(src) {
+  return new T.ShaderMaterial({ vertexShader: BVERT, fragmentShader: BDFRAG,
+    uniforms: { uRadius: src.uniforms.uRadius, uScale: src.uniforms.uScale } });
 }
 
 // One mesh for a whole molecule. radius() and colour() decide how each atom looks.
@@ -189,6 +284,30 @@ export function atoms(A, o = {}) {
   g.setAttribute('position', new T.BufferAttribute(q, 3));
   g.setIndex([0, 1, 2, 0, 2, 3]);
   const n = A.length, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), ra = new Float32Array(n * 2), amp = new Float32Array(n), c = new T.Color();
+  // The four closest atoms to each one, so the shader can darken where spheres meet.
+  // This is the whole difference between a pile of beads and a solid object.
+  const nb = o.contact === 0 ? null : new Float32Array(n * 16);
+  if (nb) {
+    const sc = o.scale ?? 1, reach = a => radius(a, 0) * sc;
+    let rmax = 0; for (const a of A) rmax = Math.max(rmax, radius(a, 0));
+    const span = Math.max(2.2, rmax * sc * 2.6), G = grid(A, span), near = [];
+    for (let i = 0; i < n; i++) {
+      const a = A[i]; near.length = 0;
+      for (const j of G.near(a.x, a.y, a.z, span)) {
+        if (j === i) continue;
+        const b = A[j], dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 > span * span) continue;
+        if (d2 > (reach(a) + reach(b)) ** 2) continue;        // too far apart to touch at this radius
+        near.push([d2, dx, dy, dz, radius(b, j)]);
+      }
+      near.sort((p2, q2) => p2[0] - q2[0]);
+      for (let k = 0; k < 4; k++) {
+        const t = near[k], o2 = i * 16 + k * 4;
+        if (!t) { nb[o2 + 3] = 0; continue; }
+        nb[o2] = t[1]; nb[o2 + 1] = t[2]; nb[o2 + 2] = t[3]; nb[o2 + 3] = t[4];
+      }
+    }
+  }
   A.forEach((a, i) => {
     pos[i * 3] = a.x; pos[i * 3 + 1] = a.y; pos[i * 3 + 2] = a.z;
     c.set(colour(a, i)); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
@@ -200,10 +319,17 @@ export function atoms(A, o = {}) {
   g.setAttribute('iCol', new T.InstancedBufferAttribute(col, 3));
   g.setAttribute('iRadAo', new T.InstancedBufferAttribute(ra, 2));
   g.setAttribute('iAmp', new T.InstancedBufferAttribute(amp, 1));
+  const zero = new Float32Array(n * 4);
+  for (let k = 0; k < 4; k++) {
+    const slice = new Float32Array(n * 4);
+    if (nb) for (let i = 0; i < n; i++) slice.set(nb.subarray(i * 16 + k * 4, i * 16 + k * 4 + 4), i * 4);
+    g.setAttribute(['iNbA', 'iNbB', 'iNbC', 'iNbD'][k], new T.InstancedBufferAttribute(nb ? slice : zero, 4));
+  }
   g.instanceCount = n;
   const b = bounds(A); g.boundingSphere = new T.Sphere(b.centre, b.radius + 4);
+  g.boundingBox = new T.Box3().setFromCenterAndSize(b.centre, new T.Vector3(1, 1, 1).multiplyScalar(2 * (b.radius + 4)));
   const mesh = new T.Mesh(g, material); mesh.frustumCulled = false;
-  mesh.userData = { atoms: A, material };
+  mesh.userData = { atoms: A, material, depth: atomDepthMaterial(material) };
   return mesh;
 }
 
@@ -253,7 +379,10 @@ export function bonds(A, o = {}) {
   G2.setAttribute('iCol', new T.InstancedBufferAttribute(col, 3));
   mesh.material.uniforms.uRadius.value = radius;
   mesh.frustumCulled = false; mesh.count = list.length * 2;
-  mesh.userData = { bonds: list.length };
+  const bb = bounds(A);
+  G2.boundingSphere = new T.Sphere(bb.centre, bb.radius + 2);
+  G2.boundingBox = new T.Box3().setFromCenterAndSize(bb.centre, new T.Vector3(1, 1, 1).multiplyScalar(2 * (bb.radius + 2)));
+  mesh.userData = { bonds: list.length, depth: bondDepthMaterial(mesh.material) };
   return mesh;
 }
 
@@ -281,7 +410,7 @@ ${LIGHT}
 varying vec3 vN, vCol, vW; varying float vD;
 void main() {
   vec3 n = normalize(vN), v = normalize(uEye - vW);
-  vec3 lit = depthCue(shadeAtom(vCol, n, v, max(dot(n, v), 0.0), 1.0), vD);
+  vec3 lit = depthCue(shadeLit(vCol, n, v, max(dot(n, v), 0.0), 1.0, litBy(vW, n, dot(n, normalize(KEYDIR)))), vD);
   gl_FragColor = vec4(lit, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

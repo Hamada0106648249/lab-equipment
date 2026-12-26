@@ -46,6 +46,6 @@ addEventListener('error',function(e){var s=e.target&&(e.target.src||e.target.hre
 addEventListener('unhandledrejection',function(e){if(e.reason&&e.reason.cancel){e.preventDefault();return}fail((e.reason&&e.reason.message)||String(e.reason))});
 var beat=Date.now(),watch=setInterval(function(){if(window.ready)clearInterval(watch);else if(Date.now()-beat>60000){clearInterval(watch);fail('nothing arrived for one minute. Check the connection and reload.')}},3000);
 </script>
-<script type="module" src="js/main.js?v=1"></script>
+<script type="module" src="js/main.js?v=2"></script>
 </body>
 </html>
