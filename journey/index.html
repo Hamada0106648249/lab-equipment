@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The journey of a drug | Bioinformatika</title>
+<meta name="description" content="Shrink to the size of a protein and follow a beta-blocker from a tablet in the stomach to a single heartbeat: absorption, albumin, the receptor pocket, docking, molecular dynamics and binding free energy. For Quest 3 and for ordinary screens.">
+<link rel="icon" type="image/png" href="lib/icon.png">
+<style>
+@font-face{font-family:Inter;src:url(lib/inter-latin.woff2);font-weight:100 900;font-display:swap}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1b26;color:#eaf3f5;font:17px/1.55 Inter,system-ui,"Segoe UI",Roboto,sans-serif}
+canvas{display:block;position:fixed;inset:0;touch-action:none}
+#card{position:fixed;left:clamp(16px,5vw,64px);top:50%;transform:translateY(-50%);box-sizing:border-box;width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 24px);overflow:auto;background:#f7fafa;color:#17242e;border-radius:18px;padding:28px 30px;box-shadow:0 18px 60px #02070c80}
+h1{font-size:33px;line-height:1.08;letter-spacing:-.02em;margin:0 0 10px;color:#0f2230}
+p{margin:0 0 14px}
+#barbox{height:10px;border-radius:5px;background:#dfe9ec;overflow:hidden;margin:6px 0 12px}
+#bar{height:100%;width:0;background:#d2651a;transition:width .2s}
+button,a.b{display:block;box-sizing:border-box;width:100%;margin:0 0 12px;padding:17px;border:0;border-radius:12px;background:#d2651a;color:#fff;font:650 20px Inter,system-ui,sans-serif;text-align:center;text-decoration:none;cursor:pointer}
+button.second,a.b.second{background:#fff;color:#0f2230;box-shadow:inset 0 0 0 2px #9fb4bc}
+button:focus-visible,a.b:focus-visible{outline:3px solid #0f8f93;outline-offset:3px}
+[hidden]{display:none!important}
+#logo{display:block;width:248px;height:auto;margin:-8px 0 12px -6px;mix-blend-mode:multiply}
+#note{font-weight:550}
+.bad{color:#b3261e}.ok{color:#1b7a43}
+dl{display:grid;grid-template-columns:1fr auto;gap:2px 12px;margin:14px 0 0;padding-top:12px;border-top:1px solid #dbe4e7;font-size:15px;color:#50636d}
+dd{margin:0;font-weight:650;color:#17242e}dd.ok{color:#1b7a43}dd.bad{color:#b3261e}
+</style>
+</head>
+<body>
+<main id="card">
+  <img id="logo" src="lib/logo.webp" width="900" height="350" alt="Bioinformatika. Let's do science better">
+  <h1>The journey of a drug</h1>
+  <p>Shrink to the size of a protein and follow a beta-blocker from a tablet in the stomach to a single heartbeat.</p>
+  <div id="barbox"><div id="bar"></div></div>
+  <button id="t-enter" hidden>Enter VR</button>
+  <button id="t-flat" hidden>Start on this screen</button>
+  <a id="t-send" class="b second" hidden>Send to my Quest 3</a>
+  <p id="note">Loading</p>
+  <dl><dt>3D graphics</dt><dd id="s-gl">checking</dd><dt>Secure address</dt><dd id="s-sec">checking</dd><dt>VR headset</dt><dd id="s-xr">checking</dd></dl>
+</main>
+<script>
+// Whatever goes wrong is written in the box above. This page must never be silently blank.
+var ready=false;
+function fail(t){if(window.told)return;window.failed=true;var n=document.getElementById('note');n.textContent='Problem: '+t;n.className='bad';document.getElementById('card').hidden=false}
+addEventListener('error',function(e){var s=e.target&&(e.target.src||e.target.href);fail(e.message||'could not load '+s+'. Check the internet connection and reload the page.')},true);
+addEventListener('unhandledrejection',function(e){if(e.reason&&e.reason.cancel){e.preventDefault();return}fail((e.reason&&e.reason.message)||String(e.reason))});
+var beat=Date.now(),watch=setInterval(function(){if(window.ready)clearInterval(watch);else if(Date.now()-beat>60000){clearInterval(watch);fail('nothing arrived for one minute. Check the connection and reload.')}},3000);
+</script>
+<script type="module" src="js/main.js?v=1"></script>
+</body>
+</html>
