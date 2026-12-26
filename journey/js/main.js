@@ -84,8 +84,8 @@ async function enter(i, k) {
   if (app.board) {
     app.board.put(wantBoard);
     if (wantBoard) {
-      app.board.mesh.position.set(-1.00, 1.45, -1.30);
-      app.board.mesh.rotation.set(0, Math.PI / 5, 0);
+      app.board.mesh.position.set(-1.32, 1.45, -0.98);
+      app.board.mesh.rotation.set(0, Math.PI / 3.2, 0);
     }
   }
   app.labels.use(w.group);
@@ -94,14 +94,14 @@ async function enter(i, k) {
   SKY.material.uniforms.uTop.value.set(e.top); SKY.material.uniforms.uBot.value.set(e.bot);
   SKYBASE.top.set(e.top); SKYBASE.bot.set(e.bot);
   app.beat = st.id === 'heart' ? { bpm: 92, want: 92 } : null;
-  app.tutor.at(i, k); app.s = i; app.k = app.tutor.k;
+  app.tutor.goto(i, k); app.s = i; app.k = app.tutor.k;
   app.voice.say(st.id + '_' + app.k);
   placeTutor();
 }
 app.goStation = (i, k = 0) => { app.fade(.5, () => enter(Math.max(0, Math.min(STATIONS.length - 1, i)), k)); };
-app.goStep = k => { app.tutor.at(app.s, k); app.k = app.tutor.k; app.voice.say(STATIONS[app.s].id + '_' + app.k); };
+app.goStep = k => { app.tutor.goto(app.s, k); app.k = app.tutor.k; app.voice.say(STATIONS[app.s].id + '_' + app.k); };
 
-function placeTutor() { app.tutor.mesh.visible = true; inFront(app.tutor.mesh, app, 1.10, .44); }
+function placeTutor() { app.tutor.mesh.visible = true; inFront(app.tutor.mesh, app, 0.86, .80); }
 
 // ---- every frame
 let last = 0, nf = 0, t0 = 0, settle = 0, low = 0;

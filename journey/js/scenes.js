@@ -167,9 +167,9 @@ export const WORLD_OF = { stomach: 'stomach', gut: 'gut', blood: 'blood', surfac
 export const SHOT = {
   surface: { scale: .024, at: [0, 0, 0],       put: [0, 1.00, -1.75], cut: [1, 1, -4], glass: 1,
              show: { mem: 1, skin: 1 } },
-  pocket:  { scale: .070, at: [3.1, 3.6, 9.2], put: [0, 1.42, -1.60], cut: [1, 1, -4], glass: 1,
+  pocket:  { scale: .052, at: [3.1, 3.6, 9.2], put: [0, 1.78, -1.66], cut: [1, 1, -4], glass: 1,
              show: { sticks: 1, ball: 1, dock: 1 } },
-  energy:  { scale: .070, at: [3.1, 3.6, 9.2], put: [0, 1.42, -1.60], cut: [1, 1, -4], glass: 1,
+  energy:  { scale: .052, at: [3.1, 3.6, 9.2], put: [0, 1.78, -1.66], cut: [1, 1, -4], glass: 1,
              show: { sticks: 1, ball: 1, dock: 1 } },
   motion:  { scale: .062, at: [3.1, 3.6, 7.0], put: [0, 1.35, -1.75], cut: [1, 1, -4], glass: 1,
              show: { sticks: 1, ball: 1 } },

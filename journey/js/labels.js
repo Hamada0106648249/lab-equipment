@@ -49,12 +49,15 @@ export class Labels {
       this.app.scene.add(pl.mesh, line);
       this.notes.push({ mesh: pl.mesh, line, it });
     }
-    this.hover.mesh.visible = false; this.hoverFor = null;
+    this.hover.mesh.visible = false; this.hoverFor = null; this.stuck = null;
     this.dot.count = this.items.length; this.ring.count = this.items.length;
     this.dot.instanceMatrix.needsUpdate = true;
     // the pointer asks for these, in world space
+    this.stuck = null;
     this.app.input.pins = () => this.items.map(it => ({
-      pos: () => this.world(it.p), r: .035, label: () => it.name, sub: () => it.sub, item: it
+      pos: () => this.world(it.p), r: .05, label: () => it.name, sub: () => it.sub, item: it,
+      // pressing a pin keeps its note open, so a student can read it without holding the controller still
+      fire: p => { p?.pulse?.(.45, 28); this.stuck = this.stuck === it ? null : it; }
     }));
   }
   world(p) { return this.v.set(p[0], p[2], -p[1]).applyMatrix4(this.group.matrixWorld).clone(); }
@@ -84,6 +87,7 @@ export class Labels {
     // whatever the pointer is on gets the full note beside it
     let hit = null;
     for (const p of [...this.app.input.xr, this.app.input.mouse]) if (p.active && p.hit?.type === 'pin') { hit = p.hit.item.item; break; }
+    if (!hit) hit = this.stuck;                       // a pressed pin stays open until it is pressed again
     if (hit !== this.hoverFor) {
       this.hoverFor = hit;
       if (hit) { this.app.scene.remove(this.hover.mesh); this.hover = new Plate(hit.name, hit.sub, hit.kind); this.app.scene.add(this.hover.mesh); }

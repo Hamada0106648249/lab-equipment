@@ -79,7 +79,13 @@ export class Input {
     }
     const sph = (list, type, grow) => { let b = null; for (const g of list) { v1.copy(g.pos()).sub(p.o); const t = v1.dot(p.d); if (t < .02) continue; const perp = Math.sqrt(Math.max(0, v1.lengthSq() - t * t)), R = g.r + grow * t; if (perp < R && (!b || perp / R < b.s)) b = { s: perp / R, dist: Math.max(.03, t - g.r * .5), type, item: g, point: g.pos().clone() }; } return b; };
     const a = sph(this.targets(), 'target', p.kind === 'mouse' ? .012 : .02); if (a && (!best || a.dist < best.dist + .25)) best = a;
-    if (!best || best.dist > 1.2) { const b = sph(this.pins(), 'pin', .02); if (b && (!best || b.dist < best.dist + .1)) best = b; }
+    const b = sph(this.pins(), 'pin', .028);
+    // A label pin sits out in the scene, usually further away than the windows. Nearest-wins would make
+    // every pin unreachable, so a pin takes the hit unless the ray is actually on a button.
+    if (b) {
+      const onButton = best?.type === 'panel' && !!best.panel.at(best.u, best.v);
+      if (!best || (!onButton && best.type === 'panel') || b.dist < best.dist + .1) best = b;
+    }
     if (!best && p.d.y < -.05) { const t = -p.o.y / p.d.y; v1.copy(p.o).addScaledVector(p.d, t); for (const g of this.pads()) if (Math.hypot(v1.x - g.x, v1.z - g.z) < .36) see(t, { type: 'pad', pad: g, point: v1.clone() }); }
     // doors, drawers, stools and loose objects; the experiment always comes first
     if (this.app.props && !p.prop && !p.held && best?.type !== 'target') { const pin = best?.type === 'pin', q = this.app.props.cast(p.o, p.d, best && !pin && best.type !== 'pad' ? best.dist : 4.5); if (q) { if (pin) best.also = q; else if (!best || q.dist < best.dist - .02 && !(best.type === 'pad' && this.app.lab?.goal === best.pad.id)) best = q; } }

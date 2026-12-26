@@ -20,12 +20,13 @@ const INK = '#0f2230', PANEL = '#f7fafa', TEAL = '#0f8f93', WARM = '#d2651a';
 
 export class Tutor extends Panel {
   constructor(app) {
-    super(1.00, .345, 1240, { alpha: true });
+    super(1.00, .325, 1240, { alpha: true });
     this.app = app; this.s = 0; this.k = 0; this.mesh.renderOrder = 30; this.mesh.visible = false;
     this.paint = (x, w, h) => this.render(x, w, h);
     app.scene.add(this.mesh);
   }
-  at(s, k) { this.s = Math.max(0, Math.min(STATIONS.length - 1, s)); const n = this.steps.length; this.k = Math.max(0, Math.min(n - 1, k)); this.draw(); }
+  // named goto, not at: Panel.at(u, v) is the button hit-test and must not be shadowed
+  goto(s, k) { this.s = Math.max(0, Math.min(STATIONS.length - 1, s)); const n = this.steps.length; this.k = Math.max(0, Math.min(n - 1, k)); this.draw(); }
   get station() { return STATIONS[this.s]; }
   get steps() { return STEPS[this.station.id] || []; }
   get step() { return this.steps[this.k]; }
