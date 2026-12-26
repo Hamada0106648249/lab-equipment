@@ -3,7 +3,7 @@ from playwright.sync_api import sync_playwright
 IWER=os.environ.get('IWER','/home/claude/m1/node_modules/iwer/build/iwer.min.js')   # npm i iwer@2.11.0
 a=argparse.ArgumentParser(); a.add_argument('--url',default='http://localhost:8123/lab-equipment/drug/pocket/')
 a.add_argument('--only',default=''); a.add_argument('--hz',type=float,default=72); a.add_argument('--fault',default=''); o=a.parse_args()
-ORDER=['start','reach','buttons','walkSteps','naming','oneNote','carry','numbers','scoreFollows','compare','reset','dolly','cutaway','board']
+ORDER=['start','reach','buttons','walkSteps','naming','oneNote','carry','numbers','scoreFollows','deviceCheck','compare','reset','dolly','cutaway','board']
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
     c=b.new_context(viewport={'width':420,'height':420}); g=c.new_page(); g.set_default_timeout(900000)

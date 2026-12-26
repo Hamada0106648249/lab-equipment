@@ -13,6 +13,7 @@ import { makeScorer, calibrate, rmsd, poseOf } from './dock.js';
 import { grid } from './mol.js';
 import { StepPanel, WristBar, BoardPanel, Tag } from './panels.js';
 import { STEPS, NOTES, HELIX_NOTE } from './story.js';
+import { DeviceCheck } from './check.js';
 
 const BUILD = window.BUILD, SPACE = 'local-floor';
 const SESSION = { optionalFeatures: [SPACE, 'bounded-floor', 'layers', 'hand-tracking'] };
@@ -20,6 +21,7 @@ const SCALE = { wide: 0.030, close: 0.090 };                        // metres pe
 const PLAY = 3.2, UP = new THREE.Vector3(0, 1, 0), $ = id => document.getElementById(id);
 const PANEL = { angle: 0.55, distance: 1.15, drop: 0.42 };    // to the left, clear of the line to the pocket
 const SIDE = { angle: -0.8, distance: 1.2, drop: 0.16 };      // diagnostics to the right
+const CHECK = { angle: -1.05, distance: 1.0, drop: 0.58 };    // the device check, low on the right, out of the way of the step panel
 const tell = (t, tone = '') => { $('note').textContent = t; $('note').className = tone; };
 
 let renderer;
@@ -107,6 +109,7 @@ for (const [key, g] of Object.entries(LIG)) {
       held = key;
       const reach = g.getWorldPosition(grabA).distanceTo(slot.controller.getWorldPosition(grabB));
       if (reach > 0.45 && g.parent === slot.controller) g.position.set(0, -0.04, -0.33);
+      dev.mark('grab');
       click('grab');
     },
     onRelease: () => { held = null; click('drop'); },
@@ -118,7 +121,7 @@ register(station.membrane, { kind: 'membrane', name: 'lipid bilayer' });
 // ---- panels
 const board = new BoardPanel(await fetch('../data/docking.json').then(r => r.json()).catch(() => null));
 const step = new StepPanel({
-  back: () => go(at - 1), next: () => go(at + 1),
+  back: () => { dev.mark('button'); go(at - 1); }, next: () => { dev.mark('button'); go(at + 1); },
   compare: () => { comparing = !comparing; station.crystal.visible = comparing && STEPS[at].ligand === 'carazolol'; step.setComparing(comparing); },
   reset: () => resetLigand(),
 });
@@ -129,6 +132,10 @@ scene.add(step.object, board.object, wrist.object);
 board.show(false);
 for (const f of [...checkPanel(step), ...checkPanel(wrist), ...checkPanel(board)]) console.error(f);
 
+const dev = new DeviceCheck(() => pace);
+scene.add(dev.object);
+for (const f of checkPanel(dev)) console.error(f);
+
 const diagnostics = new Diagnostics(() => ({
   build: BUILD, session: renderer.xr.getSession(), space: SPACE, input, height: head.height, raised: rig.position.y, ...pace,
   module: 'binding pocket', station: STEPS[at].id, step: `${at + 1} of ${STEPS.length}`,
@@ -137,7 +144,7 @@ scene.add(diagnostics.object);
 diagnostics.show(false);
 
 // ---- input, grabbing, walking
-let held = null, comparing = false, names = false, at = 0;
+let held = null, comparing = false, names = false, at = 0, startedAt = null;
 const input = new Input({
   renderer, rig, scene, profiles: new URL('../lib/profiles', import.meta.url).href,
   on: {
@@ -178,6 +185,7 @@ function openNote(hit) {
   else if (o === station.crystal) [title, body] = NOTES.crystal;
   else { noteFor = null; note.show(false); return; }
   noteFor = title; note.set(title, body); note.at(hit.point, head.position, 1.1); note.show(true);
+  dev.mark('note');
 }
 const pocketLine = a => {
   const r = meta.pocket.residues.find(r => r.resi === a.resi);
@@ -283,6 +291,8 @@ function readHead(frame) {
   if (placing > 0 && --placing === 0) {
     place(step, PANEL);
     place(diagnostics, SIDE);
+    place(dev, CHECK);
+    startedAt = { x: rig.position.x, z: rig.position.z, w: rig.rotation.y };
   }
 }
 
@@ -291,6 +301,8 @@ function scoreNow() {
   const g = LIG[s.ligand]; if (!g) return;
   poseOf(g, model, pose);
   const r = score(pose);
+  if (r.fit > dev.best) dev.best = r.fit;
+  if (r.fit >= 40) dev.mark('place');
   step.setScore({
     placed: touched, fit: r.fit, asp: r.asp, bridge: r.bridge, clash: r.clash,
     rmsd: s.ligand === 'carazolol' ? rmsd(pose, CRYSTAL_POSE) : null,
@@ -314,6 +326,7 @@ function aimAndName() {
   tip.set(text, '');
   tip.at(best.point, head.position, 0.9);
   tip.show(true);
+  if (o.userData.interaction.kind === 'receptor') dev.mark('point');
 }
 
 const guard = (part, job) => { try { job(); } catch (e) { if (!guard[part] || performance.now() - guard[part] > 1000) { guard[part] = performance.now(); console.error(part + ':', e); } } };
@@ -353,7 +366,15 @@ function frame(now, xrFrame) {
       if (note.mesh.visible) note.mesh.lookAt(head.position);
     });
   }
-  guard('drawing', () => { const t = performance.now(); step.refresh(t); wrist.refresh(t); board.refresh(t); diagnostics.refresh(t); });
+  guard('check', () => {
+    if (input.slots.filter(k => k.source).length >= 2) dev.mark('controllers');
+    if (startedAt) {
+      const moved = Math.hypot(rig.position.x - startedAt.x, rig.position.z - startedAt.z);
+      if (moved > 0.5 || Math.abs(rig.rotation.y - startedAt.w) > 0.4) dev.mark('move');
+    }
+    dev.watch(now, pace.fps, !!renderer.xr.getSession());
+  });
+  guard('drawing', () => { const t = performance.now(); step.refresh(t); wrist.refresh(t); board.refresh(t); diagnostics.refresh(t); dev.refresh(t); });
   times.push(now);
   while (times.length > 1 && now - times[0] > 1000) times.shift();
   pace.fps = times.length > 1 ? Math.round((times.length - 1) * 1000 / (now - times[0])) : 0;
@@ -388,7 +409,7 @@ function preview() {
 }
 addEventListener('resize', () => { if (renderer.xr.isPresenting) return; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
-window.M2 = { THREE, BUILD, INTERACTIVE, input, grabber, walker, station, model, LIG, step, wrist, board, tip, note,
+window.M2 = { THREE, BUILD, INTERACTIVE, input, grabber, walker, station, model, LIG, step, wrist, board, tip, note, dev,
   head, rig, scene, renderer, score, poseOf, rmsd, CRYSTAL_POSE, go: i => go(i), stepAt: () => at, STEPS, checkPanel, pace };
 
 go(0);

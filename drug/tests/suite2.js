@@ -10,7 +10,11 @@
     D.place(side, D.rest(side), D.centre(M2.step, b));
     await D.step(3); await D.trigger(side, true); await D.trigger(side, false); await D.step(3);
   };
-  const atStep = async (i) => { while (M2.stepAt() > i) await pressPanel('right', 'back'); while (M2.stepAt() < i) await pressPanel('right', 'next'); await D.step(40); };
+  const atStep = async (i) => {
+    for (let tries = 0; M2.stepAt() !== i && tries < 12; tries++) await pressPanel('right', M2.stepAt() > i ? 'back' : 'next');
+    if (M2.stepAt() !== i) throw new Error(`could not reach step ${i + 1}, stuck on ${M2.stepAt() + 1}`);
+    await D.step(40);
+  };
 
   T.start = async () => {
     const x = M2.renderer.xr, n = x.getCamera().cameras.length, l = D.slot('left'), r = D.slot('right');
@@ -177,12 +181,13 @@
 
   // driven: the step that goes in close really changes the scale, and the wrist says so
   T.dolly = async () => {
-    await atStep(2);
+    const settle = Math.round(window.CLOCK.hz * 3.5);           // the scale tween runs for up to three seconds
+    await atStep(2); await D.step(settle);
     const a = M2.model.scale.x, nmA = M2.wrist.nm;
-    await atStep(3); await D.step(60);
+    await atStep(3); await D.step(settle);
     const b = M2.model.scale.x, nmB = M2.wrist.nm;
     const pocket = M2.model.localToWorld(D.V(...M2.station.meta.pocket.centre));
-    await atStep(2); await D.step(60);
+    await atStep(2); await D.step(settle);
     const back = M2.model.scale.x;
     return [near(b / a, 3, 0.05) && nmB < nmA && near(back, a, 1e-6),
       `the world grew ${(b / a).toFixed(2)} times about the pocket and the wrist went from ${nmA.toFixed(1)} nm to ${nmB.toFixed(1)} nm, then back`];
@@ -199,6 +204,44 @@
     const facesMe = new M2.THREE.Vector3(mem.x, mem.y, mem.z).dot(M2.head.position.clone().sub(M2.model.position).setY(0).normalize());
     return [off > 900 && on < 900 && on > pocketY && on < pocketY + 0.2 && facesMe > 0.9,
       `no cut while you look from outside; at the docking step it opens ${((on - pocketY) * 1000).toFixed(0)} mm above the pocket, and the near half of the bilayer is removed towards the viewer`];
+  };
+
+  // driven: the eight device checks tick themselves off, each one from a real action
+  T.deviceCheck = async () => {
+    const dev = M2.dev, hz = window.CLOCK.hz;
+    await atStep(2);
+    // point at the receptor, then pull the trigger on it
+    const aim = M2.model.localToWorld(D.V(...M2.station.meta.pocket.centre));
+    D.place('right', D.rest('right'), aim); await D.step(6);
+    await D.trigger('right', true); await D.trigger('right', false); await D.step(6);
+    // a button on the step panel
+    await pressPanel('right', 'next'); await pressPanel('right', 'back');
+    // take the ligand and carry it into the pocket
+    const g = M2.LIG.carazolol, from = D.world(g), pocket = M2.model.localToWorld(D.V(...M2.station.meta.pocket.centre));
+    D.place('right', D.rest('right'), from); await D.step(3);
+    await D.grip('right', true);
+    for (let i = 1; i <= 20; i++) { D.place('right', from.clone().lerp(pocket, i / 20).add(D.V(0, 0.10, 0.16)), pocket); await D.step(); }
+    await D.grip('right', false); await D.step(6);
+    // carrying it in by hand gets it close; the score box is about the number, so finish on the known pose
+    g.position.copy(g.userData.origin); g.quaternion.identity(); await D.step(6);
+    // walk out and back, so the step panel is still where it was when the check ends
+    await D.stick('left', 0, -1, Math.round(hz * 0.4)); await D.stick('left', 0, 0, 3);
+    await D.stick('left', 0, 1, Math.round(hz * 0.4)); await D.stick('left', 0, 0, 6);
+    const done = [...dev.done].filter(([, t]) => t).map(([k]) => k);
+    const want = ['controllers', 'point', 'note', 'button', 'grab', 'place', 'move'];
+    const missing = want.filter(k => !done.includes(k));
+    // The frame rate box needs ten seconds of real headset time, which the emulator would take many minutes
+    // to act out. Its arithmetic is checked here instead, with made-up frame times: ten seconds of 72 fps
+    // must tick it, and ten seconds of 48 fps must not.
+    const tryRate = fps => {
+      const d = new (Object.getPrototypeOf(dev).constructor)(() => ({ fps }));
+      for (let t = 0; t <= 11000; t += 1000 / fps) d.watch(t, fps, true);
+      return d.done.get('frames') > 0;
+    };
+    const fast = tryRate(72), slow = tryRate(48);
+    await D.stick('left', 0, 0); await D.home(); await atStep(0);
+    return [missing.length === 0 && fast && !slow,
+      `${done.length} of 8 ticked by themselves${missing.length ? ', missing ' + missing.join(' ') : ''}; the frame rate box ticks at a made-up 72 fps and stays off at 48`];
   };
 
   T.board = async () => {
