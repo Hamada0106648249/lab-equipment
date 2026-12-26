@@ -49,12 +49,13 @@ export class MembraneWorld extends World {
 
     // A bowl of just the pocket, so the binding site can be seen without the rest of the receptor in the way.
     const c = [0, 1, 2].map(k => this.lig.reduce((t, a) => t + a['xyz'[k]], 0) / this.lig.length);
-    const near = this.prot.filter(a => (a.x - c[0]) ** 2 + (a.y - c[1]) ** 2 + (a.z - c[2]) ** 2 < 18 * 18);
-    this.bowl = surface(near, Object.assign({ colour: () => C.receptor, blob: 5, grow: .5, side: T.DoubleSide }, lit));
+    const near = this.prot.filter(a => (a.x - c[0]) ** 2 + (a.y - c[1]) ** 2 + (a.z - c[2]) ** 2 < 12.5 * 12.5);
+    // only the far wall is drawn, so it reads as a bowl the ligands sit in rather than a bag around them
+    this.bowl = surface(near, Object.assign({ colour: () => C.receptor, blob: 5, grow: .5, side: T.BackSide, opacity: .92 }, lit));
     // The residues that actually hold the drug, in ball and stick, which is the language a pocket figure speaks.
     const KEY = [1134, 1135, 1138, 1139, 1142, 1143, 1218, 1220, 1224, 1225, 1228, 1229, 1232, 1337, 1340, 1341, 1344, 1363, 1367];
     const KS = new Set(KEY), key = this.prot.filter(a => KS.has(a.resi));
-    const kc = a => elemColour(a.e, 0xe8b24a);
+    const kc = a => elemColour(a.e, 0x9a90c8);          // pocket residues take the receptor's own colour family
     this.sticks = new T.Group();
     this.sticks.add(atoms(key, { ao: occlusion(key, { cut: 7 }), material: atomMaterial(Object.assign({ scale: .30 }, lit)), colour: kc }));
     this.sticks.add(bonds(key, Object.assign({ radius: .19, colour: kc }, lit)));
@@ -66,6 +67,15 @@ export class MembraneWorld extends World {
 
     this.group.add(this.mem, this.skin, this.drug, this.bowl, this.sticks, this.ball);
     this.orig = this.mem.geometry.getAttribute('iPos').array.slice();
+    // the docked bisoprolol pose, so the computed answer can be seen beside the measured one
+    const bd = read(await (await fetch('data/bisoprolol_docked.pdb' + (window.REV || ''))).text());
+    const bc = a => elemColour(a.e, 0xff5fa8);          // the computed pose, in a colour nothing else uses
+    this.dock = new T.Group();
+    this.dock.add(atoms(bd, { ao: occlusion(bd, { cut: 7 }), material: atomMaterial(Object.assign({ scale: .36 }, lit)), colour: bc }));
+    this.dock.add(bonds(bd, Object.assign({ radius: .24, colour: bc }, lit)));
+    this.dock.visible = false; this.group.add(this.dock);
+    this.dockCentre = [0, 1, 2].map(k => bd.reduce((t, a) => t + a['xyz'[k]], 0) / bd.length);
+
     const camp = read(await (await fetch('data/camp.pdb' + (window.REV || ''))).text());
     const cc = a => elemColour(a.e, C.camp), cao = occlusion(camp, { cut: 7 });
     this.camp = new T.Group();
@@ -122,7 +132,7 @@ export class MembraneWorld extends World {
   only(what) {   // which parts this station shows
     this.mem.visible = !!what.mem; this.skin.visible = !!what.skin;
     this.bowl.visible = !!what.bowl; this.sticks.visible = !!what.sticks;
-    this.ball.visible = !!what.ball; this.drug.visible = !!what.drug; this.camp.visible = !!what.camp;
+    this.ball.visible = !!what.ball; this.drug.visible = !!what.drug; this.camp.visible = !!what.camp; this.dock.visible = !!what.dock;
   }
   update(dt, now) {
     if (!this.camp?.visible) return;
@@ -146,11 +156,11 @@ export const WORLD_OF = { stomach: 'stomach', gut: 'gut', blood: 'blood', surfac
 export const SHOT = {
   surface: { scale: .024, at: [0, 0, 0],       put: [0, 1.00, -1.75], cut: [1, 1, -4], glass: 1,
              show: { mem: 1, skin: 1 } },
-  pocket:  { scale: .048, at: [3.1, 3.6, 9.2], put: [0, 1.42, -1.55], cut: [1, 1, -4], glass: 1,
-             show: { sticks: 1, ball: 1 } },
-  energy:  { scale: .048, at: [3.1, 3.6, 9.2], put: [0, 1.42, -1.55], cut: [1, 1, -4], glass: 1,
-             show: { sticks: 1, ball: 1 } },
-  motion:  { scale: .042, at: [3.1, 3.6, 7.0], put: [0, 1.35, -1.70], cut: [1, 1, -4], glass: 1,
+  pocket:  { scale: .070, at: [3.1, 3.6, 9.2], put: [0, 1.42, -1.60], cut: [1, 1, -4], glass: 1,
+             show: { sticks: 1, ball: 1, dock: 1 } },
+  energy:  { scale: .070, at: [3.1, 3.6, 9.2], put: [0, 1.42, -1.60], cut: [1, 1, -4], glass: 1,
+             show: { sticks: 1, ball: 1, dock: 1 } },
+  motion:  { scale: .062, at: [3.1, 3.6, 7.0], put: [0, 1.35, -1.75], cut: [1, 1, -4], glass: 1,
              show: { sticks: 1, ball: 1 } },
   stomach: { scale: .019, at: [0, -30, 0],     put: [0, 0.60, -2.35], cut: [0, 0, 0], glass: 1, show: {} },
   gut:     { scale: .026, at: [0, 0, 0],       put: [0, 1.05, -1.70], cut: [1, 1, -4], glass: 1, show: {} },
@@ -188,7 +198,8 @@ export function pinsFor(world, id) {
     add(M.ser229, 'Ser229', 'The second of the three serines on helix five.');
     add(M.ser232, 'Ser232', 'The third. In an agonist-bound receptor this one turns, and that turn is part of switching the receptor on.');
     add(M.asn363, 'Asn363', 'Helix seven. Also in contact with the ligand in this structure.');
-    add(M.drug, 'The ligand', 'Carazolol, a β-blocker, exactly where the crystallographers found it. Bisoprolol binds the same pocket the same way.', { fixed: true, off: [0, -.34, 0] });
+    add(M.drug, 'Measured: carazolol', 'A β-blocker, in turquoise, exactly where the crystallographers found it. Its amine is 2.47 Å from Asp138.', { fixed: true, off: [0, -.34, 0] });
+    add(world.dockCentre || M.drug, 'Computed: bisoprolol', 'In pink, the pose AutoDock Vina ranked best, at −7.72 kcal/mol. Its amine is 5.26 Å from Asp138, so it never makes the salt bridge. Compare the two and you can see the error for yourself.', { fixed: true, off: [0, .40, 0], care: true });
     add([0, 70, 0], 'This is one frozen pose', 'A crystal structure is an average over billions of molecules. The real complex moves; the next station shows that.', { care: true });
   }
 

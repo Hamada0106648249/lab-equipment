@@ -69,8 +69,12 @@ export const STEPS = {
       k: 'The salt bridge' },
     { t: 'Serines 228, 229 and 232 on helix five line the far wall and offer hydrogen bonds to the drug\'s hydroxyl and ether oxygens.',
       k: 'Hydrogen bonds' },
-    { t: 'Docking is the attempt to predict this pose by computer, before any experiment. You are looking at the answer; the hard part is getting there without it.',
-      k: 'What docking tries to do' }
+    { t: 'Docking tries to predict this pose by computer, before any experiment. To find out whether it can, I took the crystal ligand out and asked the program to put it back. It returned the pose to within 0.51 ångström, scoring it at −9.82 kcal per mole.',
+      k: 'Testing the method on a known answer' },
+    { t: 'Then I docked bisoprolol, which had no crystal structure to copy. The best-scoring answer came back at −7.72 kcal per mole, and its amine landed 5.26 ångström from Asp138. The anchor every β-blocker needs was simply not made.',
+      k: 'And then it got one wrong' },
+    { t: 'Letting the pocket side chains move did not rescue it: 4.60 ångström at best. So a method that reproduced a crystal pose to half an ångström gave a confident, wrong answer for the very next molecule. That is why you validate, and why you check the result against the chemistry you already know.',
+      k: 'The lesson' }
   ],
   motion: [
     { t: 'Everything you have seen so far has been a still photograph. A crystal structure is an average over billions of molecules and a long exposure. Real molecules never stop moving.',
@@ -83,10 +87,14 @@ export const STEPS = {
   energy: [
     { t: 'Why does the drug stay? Because leaving costs energy. The binding free energy, ΔG, is the size of that cost.',
       k: 'ΔG' },
-    { t: 'ΔG has two parts that pull against each other. Enthalpy is the contacts made: the salt bridge, the hydrogen bonds. Entropy is the freedom lost: the drug stops tumbling, side chains stop turning.',
+    { t: 'ΔG has two parts pulling against each other. Enthalpy is the contacts made: the salt bridge, the hydrogen bonds. Entropy is the freedom lost: the drug stops tumbling, side chains stop turning, water is pushed out of the pocket.',
       k: 'Enthalpy against entropy' },
-    { t: 'Here is the part most papers get wrong. A docking score is not a binding free energy. It is a fast approximation built to rank poses, and it is useful for ranking and unreliable as a number. Measured ΔG comes from an experiment, such as calorimetry.',
-      k: 'A score is not an energy' }
+    { t: 'Now the number. Docking scored bisoprolol at −7.72 kcal per mole. Measured affinities for bisoprolol at the β1 receptor run from about one to a hundred nanomolar depending on the tissue and the method, which is a ΔG of roughly −10 to −12.5 kcal per mole.',
+      k: 'Score against measurement' },
+    { t: 'So the score is three to five kcal per mole short, and the measurements disagree among themselves by two. A docking score is built to rank poses quickly, not to predict a thermodynamic quantity. Use it to sort a library. Do not put it in a paper as a binding free energy.',
+      k: 'A score is not an energy' },
+    { t: 'If you want ΔG, measure it. Isothermal titration calorimetry gives you ΔG, ΔH and the entropy term from one experiment, because it measures the heat directly.',
+      k: 'Where a real ΔG comes from' }
   ],
   signal: [
     { t: 'Now watch what happens without the drug. Adrenaline arrives, binds the same pocket, and the receptor changes shape: the sixth helix swings outward on the inner face.',
@@ -112,5 +120,8 @@ export const ABOUT = [
   'Receptor: human β1 adrenergic receptor, PDB 7BVQ, X-ray at 2.50 Å, with the β-blocker carazolol in the pocket. The T4 lysozyme used to help it crystallise has been removed.',
   'The membrane plane was computed from the receptor\'s own transmembrane helix axes. The resulting hydrophobic belt is 31.5 Å thick and the pocket sits 9 Å above the midplane, both as expected.',
   'The bilayer is generated, not copied: lipid geometry matches an equilibrated bilayer (phosphate planes 41.7 Å apart, 65 Å² per lipid), with the chain kinks and tilt real chains have.',
+  'Docking: AutoDock Vina 1.2.5, box 22 Å on the crystal ligand centroid, exhaustiveness 16 for carazolol and 32 for bisoprolol. Redocking carazolol reproduced the crystal pose at 0.51 Å RMSD.',
+  'Six residues whose side chains were not resolved in the crystal (all truncated at CB) were modelled as alanine for docking. The nearest is 14.9 Å from the pocket, so none can affect the result.',
+  'Small molecules (bisoprolol, cyclic AMP, ATP, adrenaline) were built from their structures and energy-minimised. Their formulas were checked.',
   'Anything shown that is modelled rather than measured is labelled in the text where it appears.'
 ];
