@@ -1,7 +1,7 @@
 {
  "build": "M1.2",
  "files": {
-  "build.json": "6e2fc961833ddf9d5f520a8453de7cf657a9fbca225ba61e3c931ca812cb5fe9",
+  "build.json": "9f81df3d950aa7e82057718668b81fed4d725ad2a4f97e87bac7f17bc10c2d46",
   "check.html": "59f48cc7e50ed37d2b7a1ee0b6c01eea1bccf24507f27cd134368c3c9009cb1d",
   "data/b1ar.pdb": "6d6ade4b84b605a43dbec42e5b4c8373b1b2dd39c7d21cf565a9cb9525f0f06a",
   "data/bisoprolol.pdb": "de8903fffa0be893bad8e99404f1472d053fabdf70e2d44097d4bd4ce0ee6284",
@@ -48,11 +48,11 @@
   "m1-2/testpanel.js": "edd4ec563954eb35b2d7b2fd15dd4c23bc7b53dfce93b4afb760a1a2f265fbdf",
   "m1-2/walk.js": "be1bb304fba31c46bbbba2fed61fd0237d0db2a1b527061d088d1d5981ad0a4d",
   "m2/dock.js": "e8981ea94d511b34bff2537250785c40737473597fcd82237e804bb48b99a1c7",
-  "m2/main.js": "a4662c3f866475f35fd2d47ef6b5d72e80b189daa6450903c572fa96667d28ea",
+  "m2/main.js": "389ab28bb456094381b694f0606b6e09d608f9834fff995774773d6843416ddb",
   "m2/mol.js": "0cba70f6531307a9c8156fb985386f2d37b01f74c16749ba370ae739288a26a7",
   "m2/panels.js": "b2cbb97279ab60459d0c61b76d819a3e257a5134d52cd5d886a39b988c408a48",
   "m2/pocket.js": "56a5b2c11b915e6665500fd6dda329a17f49a08eac4e7eb0357e296848f3262f",
   "m2/story.js": "b1af2252814064aec3267f35cd4f31a1ed3b4e6e88960d983af8e2a690fd7878",
-  "pocket/index.html": "a2af9c3233d0c94fa5fc15a679ba1d7315d5fa2fc833f1fd1d899493aadfbd07"
+  "pocket/index.html": "6e8fd0f55d1c4da401d275e8cbd21cc0bb80099921c89c28b0ef08227ff04647"
  }
 }

@@ -66,7 +66,7 @@ const POCKET = new THREE.Vector3(...meta.pocket.centre);
 // the structure's z axis is the membrane normal, so the model stands upright in the room
 model.rotation.x = -Math.PI / 2;
 // and its cytoplasmic tip rests just clear of the floor
-model.position.set(0, 1.45 - meta.pocket.centre[2] * SCALE.wide, -2.2);   // the pocket near eye height
+model.position.set(0, 1.12 - meta.pocket.centre[2] * SCALE.wide, -2.05);  // the pocket at hand height, the membrane below the eyes
 
 const nameOf = new Map();                                            // residue number to the label a student reads
 for (const r of meta.pocket.residues) nameOf.set(r.resi, r.resn[0] + r.resn.slice(1, 3).toLowerCase() + r.resi);
