@@ -39,7 +39,7 @@ export const STEPS = {
   gut: [
     { t: 'The duodenum. The wall is folded into villi, and each cell of the lining carries a brush border, so a surface the size of a room is packed into a tube. Almost all absorption happens here, not in the stomach.',
       k: 'Surface area' },
-    { t: 'The pH here is nearer 6. A larger share of the drug is now uncharged, and the uncharged form is the one that can slip through a membrane.',
+    { t: 'The pH here is about 6. A larger share of the drug is now uncharged, and the uncharged form is the one that can slip through a membrane.',
       k: 'The pH partition hypothesis' },
     { t: 'Bisoprolol crosses well. More than eight tenths of an oral dose reaches the circulation, and less than two tenths is lost to first pass through the liver. Most β-blockers do far worse than that.',
       k: 'Bioavailability' }
@@ -89,9 +89,11 @@ export const STEPS = {
       k: 'ΔG' },
     { t: 'ΔG has two parts pulling against each other. Enthalpy is the contacts made: the salt bridge, the hydrogen bonds. Entropy is the freedom lost: the drug stops tumbling, side chains stop turning, water is pushed out of the pocket.',
       k: 'Enthalpy against entropy' },
-    { t: 'Now the number. Docking scored bisoprolol at −7.72 kcal per mole. Measured affinities for bisoprolol at the β1 receptor run from about one to a hundred nanomolar depending on the tissue and the method, which is a ΔG of roughly −10 to −12.5 kcal per mole.',
+    { t: 'Now the number. Docking scored bisoprolol at about −7.7 kcal per mole. Measured affinities at the β1 receptor run from roughly one to a hundred nanomolar, depending on the tissue and the method used.',
       k: 'Score against measurement' },
-    { t: 'So the score is three to five kcal per mole short, and the measurements disagree among themselves by two. A docking score is built to rank poses quickly, not to predict a thermodynamic quantity. Use it to sort a library. Do not put it in a paper as a binding free energy.',
+    { t: 'Convert those affinities and you get a real ΔG somewhere between about −10 and −12 kcal per mole. So the docking score is several kcal per mole short of the truth, and the experiments disagree among themselves as well.',
+      k: 'The gap, and the spread' },
+    { t: 'A docking score is built to rank poses quickly, not to predict a thermodynamic quantity. Use it to sort a library. Do not put it in a paper as a binding free energy.',
       k: 'A score is not an energy' },
     { t: 'If you want ΔG, measure it. Isothermal titration calorimetry gives you ΔG, ΔH and the entropy term from one experiment, because it measures the heat directly.',
       k: 'Where a real ΔG comes from' }

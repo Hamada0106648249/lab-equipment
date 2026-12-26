@@ -6,6 +6,7 @@ import { Tutor, Menu, inFront } from './ui.js';
 import { STATIONS, STEPS } from './story.js';
 import { World, MembraneWorld, BloodWorld, GutWorld, StomachWorld, WORLD_OF, SHOT, ENV, pinsFor } from './scenes.js';
 import { Labels } from './labels.js';
+import { Voice } from './voice.js';
 import { sky } from './palette.js';
 
 const VERSION = 1, $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
@@ -57,6 +58,7 @@ async function worldFor(id) {
 
 
 app.labels = new Labels(app);
+app.voice = new Voice(app);
 app.tutor = new Tutor(app);
 app.menu = new Menu(app);
 app.input.panels = [app.tutor, app.menu];
@@ -75,6 +77,7 @@ async function enter(i, k) {
   if (w.cut) w.cut(...(shot.cut || [0, 0, 0]));
   if (w.glass) w.glass(shot.glass ?? 1);
   if (w.only) w.only(shot.show || { mem: 1, skin: 1, drug: 1 });
+  if (w.wobble) { w.shaking = st.id === 'motion'; w.wobble(w.shaking ? 1 : 0, 0); }
   w.frame(shot.at, shot.scale, shot.put);
   app.labels.use(w.group);
   app.labels.set(pinsFor(w, st.id));
@@ -83,10 +86,11 @@ async function enter(i, k) {
   SKYBASE.top.set(e.top); SKYBASE.bot.set(e.bot);
   app.beat = st.id === 'heart' ? { bpm: 92, want: 92 } : null;
   app.tutor.at(i, k); app.s = i; app.k = app.tutor.k;
+  app.voice.say(st.id + '_' + app.k);
   placeTutor();
 }
 app.goStation = (i, k = 0) => { app.fade(.5, () => enter(Math.max(0, Math.min(STATIONS.length - 1, i)), k)); };
-app.goStep = k => { app.tutor.at(app.s, k); app.k = app.tutor.k; };
+app.goStep = k => { app.tutor.at(app.s, k); app.k = app.tutor.k; app.voice.say(STATIONS[app.s].id + '_' + app.k); };
 
 function placeTutor() { app.tutor.mesh.visible = true; inFront(app.tutor.mesh, app, 1.08, .52); }
 
@@ -122,8 +126,8 @@ function frame(now) {
 }
 
 const flat = () => { rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); camera.fov = 64; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); camera.position.set(0, 1.6, 0); camera.rotation.set(-.1, 0, 0); };
-renderer.xr.addEventListener('sessionstart', () => { settle = 8; $('card').hidden = true; });
-renderer.xr.addEventListener('sessionend', () => { flat(); $('card').hidden = false; note('You left VR. Press Enter VR to go back in.'); });
+renderer.xr.addEventListener('sessionstart', () => { settle = 8; $('card').hidden = true; app.voice.replay(); });
+renderer.xr.addEventListener('sessionend', () => { flat(); app.voice.stop(); $('card').hidden = false; note('You left VR. Press Enter VR to go back in.'); });
 addEventListener('resize', () => { if (renderer.xr.isPresenting) return; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 addEventListener('keydown', e => {
   const key = e.key.toLowerCase();
@@ -154,5 +158,5 @@ async function boot() {
 }
 $('t-enter').onclick = () => navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'layers', 'hand-tracking'] })
   .then(s => renderer.xr.setSession(s)).catch(e => fail('the headset refused to start: ' + e.name + ' ' + e.message));
-$('t-flat').onclick = () => { $('card').hidden = true; placeTutor(); };
+$('t-flat').onclick = () => { $('card').hidden = true; placeTutor(); app.voice.replay(); };
 boot().catch(e => { console.error(e); fail(/fetch|load|network/i.test(e.message) ? 'a file did not arrive. Check the connection and reload.' : e.message || String(e)); });

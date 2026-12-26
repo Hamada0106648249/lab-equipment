@@ -50,10 +50,12 @@ export class Tutor extends Panel {
     for (let i = 0; i < STATIONS.length; i++)
       rr(x, 28 + i * seg + 2, railY, seg - 4, 6, 3, i < this.s ? TEAL : i === this.s ? WARM : '#d7e2e5');
 
-    const B = h - 74, bw = 150;
+    const B = h - 74, bw = 150, on = this.app.voice?.on;
     this.button('back', 'Back', 28, B, bw, 58, () => this.back(), { kind: 'plain', size: 24 });
     this.button('next', this.k < this.steps.length - 1 ? 'Next' : this.s < STATIONS.length - 1 ? 'Next place' : 'Finish',
       28 + bw + 12, B, bw + 70, 58, () => this.next(), { kind: 'main', size: 24 });
+    this.button('voice', on ? 'Voice on' : 'Voice off', 28 + bw + 12 + bw + 70 + 12, B, 160, 58,
+      () => { this.app.voice?.toggle(); this.draw(); }, { kind: on ? 'teal' : 'plain', size: 22 });
     this.button('menu', 'Contents', w - 28 - 170, B, 170, 58, () => this.app.menu.toggle(true), { kind: 'plain', size: 24 });
   }
 }

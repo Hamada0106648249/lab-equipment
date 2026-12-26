@@ -129,12 +129,20 @@ export class MembraneWorld extends World {
     };
   }
 
+  wobble(v, t) {       // atoms move by the amount the crystallographers measured
+    for (const g of [this.sticks, this.ball]) for (const m of g.children) {
+      const u = m.material.uniforms;
+      if (!u.uWobble) { m.visible = v === 0; continue; }   // bonds cannot follow, so they step aside
+      u.uWobble.value = v; u.uTime.value = t;
+    }
+  }
   only(what) {   // which parts this station shows
     this.mem.visible = !!what.mem; this.skin.visible = !!what.skin;
     this.bowl.visible = !!what.bowl; this.sticks.visible = !!what.sticks;
     this.ball.visible = !!what.ball; this.drug.visible = !!what.drug; this.camp.visible = !!what.camp; this.dock.visible = !!what.dock;
   }
   update(dt, now) {
+    if (this.shaking) this.wobble(1, (now || 0) * .001);
     if (!this.camp?.visible) return;
     this.camp.children.forEach((g, i) => {        // the messengers spread away from the inner face
       const h = this.campHomes[i], t = (now || 0) * .00035 + i;
@@ -205,8 +213,9 @@ export function pinsFor(world, id) {
 
   if (id === 'motion') {
     add(M.drug, 'The ligand', 'Held by the same contacts, but never still.', { fixed: true, off: [0, .34, 0] });
-    add(M.asp138, 'Asp138', 'In a simulation this contact breaks and reforms. How often it holds is one way to judge a pose.');
-    add([0, 70, 0], 'No trajectory is loaded yet', 'The motion shown here is illustrative. Real molecular dynamics output would be loaded from a trajectory file.', { care: true });
+    add(M.asp138, 'Asp138', 'In a simulation this contact breaks and reforms. How often it holds across a trajectory is one way to judge a pose.');
+    add([-14, 0, 6], 'This motion is measured, not invented', 'Each atom is moving by the amount the crystallographers refined for it. A B-factor of 30 means an RMS displacement of about 0.6 Å, and that is what you are seeing.', { fixed: true, off: [0, -.36, 0] });
+    add([0, 70, 0], 'But it is not a simulation', 'Thermal displacement from B-factors is not molecular dynamics. It has no time axis and no correlation between atoms: real atoms move together, these move independently.', { care: true });
   }
 
   if (id === 'signal') {

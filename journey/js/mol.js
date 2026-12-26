@@ -137,12 +137,16 @@ export const LIGHT_UNIFORMS = o => {
 };
 
 const VERT = /* glsl */`
-attribute vec3 iPos; attribute vec3 iCol; attribute vec2 iRadAo;
-uniform float uScale, uGrow;
+attribute vec3 iPos; attribute vec3 iCol; attribute vec2 iRadAo; attribute float iAmp;
+uniform float uScale, uGrow, uWobble, uTime;
 varying vec3 vCen, vCol, vRay; varying float vRad, vAo;
 void main() {
   float s = length(modelViewMatrix[0].xyz);
-  vec4 mv = modelViewMatrix * vec4(iPos, 1.0);
+  vec3 jig = iPos;
+  if (uWobble > 0.0) jig += vec3(sin(uTime * 2.3 + iPos.x * 7.1 + iPos.y),
+                                 sin(uTime * 1.9 + iPos.y * 6.3 + iPos.z),
+                                 sin(uTime * 2.7 + iPos.z * 5.9 + iPos.x)) * iAmp * uWobble;
+  vec4 mv = modelViewMatrix * vec4(jig, 1.0);
   vCen = mv.xyz; vRad = iRadAo.x * uScale * s; vAo = iRadAo.y; vCol = iCol;
   vRay = mv.xyz + vec3(position.xy * vRad * uGrow, 0.0);
   gl_Position = projectionMatrix * vec4(vRay, 1.0);
@@ -171,7 +175,7 @@ void main() {
 export function atomMaterial(o = {}) {
   const m = new T.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG,
-    uniforms: Object.assign({ uScale: { value: o.scale ?? 1 }, uGrow: { value: 1.18 }, uToWorld: { value: new T.Matrix3() } }, LIGHT_UNIFORMS(o))
+    uniforms: Object.assign({ uScale: { value: o.scale ?? 1 }, uGrow: { value: 1.18 }, uWobble: { value: 0 }, uTime: { value: 0 }, uToWorld: { value: new T.Matrix3() } }, LIGHT_UNIFORMS(o))
   });
   m.extensions = { fragDepth: true };
   m.onBeforeRender = (r, s, cam) => m.uniforms.uToWorld.value.setFromMatrix4(cam.matrixWorld);
@@ -184,15 +188,18 @@ export function atoms(A, o = {}) {
   const g = new T.InstancedBufferGeometry(), q = new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]);
   g.setAttribute('position', new T.BufferAttribute(q, 3));
   g.setIndex([0, 1, 2, 0, 2, 3]);
-  const n = A.length, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), ra = new Float32Array(n * 2), c = new T.Color();
+  const n = A.length, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), ra = new Float32Array(n * 2), amp = new Float32Array(n), c = new T.Color();
   A.forEach((a, i) => {
     pos[i * 3] = a.x; pos[i * 3 + 1] = a.y; pos[i * 3 + 2] = a.z;
     c.set(colour(a, i)); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
     ra[i * 2] = radius(a, i); ra[i * 2 + 1] = ao ? ao[i] : 1;
+    // the B-factor is a measured mean-square displacement: u = sqrt(B / 8 pi^2), in angstrom
+    amp[i] = a.b > 0 ? Math.min(1.4, Math.sqrt(a.b / 78.96)) : 0;
   });
   g.setAttribute('iPos', new T.InstancedBufferAttribute(pos, 3));
   g.setAttribute('iCol', new T.InstancedBufferAttribute(col, 3));
   g.setAttribute('iRadAo', new T.InstancedBufferAttribute(ra, 2));
+  g.setAttribute('iAmp', new T.InstancedBufferAttribute(amp, 1));
   g.instanceCount = n;
   const b = bounds(A); g.boundingSphere = new T.Sphere(b.centre, b.radius + 4);
   const mesh = new T.Mesh(g, material); mesh.frustumCulled = false;
