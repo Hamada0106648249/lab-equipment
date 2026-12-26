@@ -1,8 +1,14 @@
 {
  "build": "M1.2",
  "files": {
-  "build.json": "068a9cb08580a12f8e3971c1e106c8d4a61cac9982517209d3ad9d01dde6d579",
+  "build.json": "1db547e1f319ece7fab4374f965b96f96d5130db80e1baebbfd3f95e11adae1f",
   "check.html": "59f48cc7e50ed37d2b7a1ee0b6c01eea1bccf24507f27cd134368c3c9009cb1d",
+  "data/b1ar.pdb": "6d6ade4b84b605a43dbec42e5b4c8373b1b2dd39c7d21cf565a9cb9525f0f06a",
+  "data/bisoprolol.pdb": "de8903fffa0be893bad8e99404f1472d053fabdf70e2d44097d4bd4ce0ee6284",
+  "data/bisoprolol_docked.pdb": "68acc25609e588e5aa780ae6afa9b57a46acd5f7e5ce5981ad744d142f1ff8ec",
+  "data/carazolol.pdb": "0b54ff49bb6d57f552767df692e6ea7ff52e2a4d06b7022f6e309f70842feb64",
+  "data/docking.json": "13976462b3ba98d220a69e4d813679b79f77680426f395932af5f7629ce715c3",
+  "data/pocket.json": "ae30bb79fbc1243de539606af39b7cf91bbe1bab5b4a2e10d2de9d0e0129e43f",
   "index.html": "7c937b3a565160d89773651b72ec4fcd87b78b64c5c2105783c7b5ed002e9f81",
   "lib/LICENSES.txt": "c563de329120b728a370b56ed3957468bdfd613239eb6c7a922026b313bc1118",
   "lib/cannon-es.js": "f0700cbd3a482954949b9d58c1b0f76dcc74767750297647a39d8c40dd63d37c",
@@ -40,6 +46,13 @@
   "m1-2/room.js": "469beea3bec73d3917927971876f50d658de22dfd06b334c02044eb8d4f7565a",
   "m1-2/sound.js": "9446e5dd21a40512dbbb9ddc881e091851800de631e64fb953218708e8cd4780",
   "m1-2/testpanel.js": "edd4ec563954eb35b2d7b2fd15dd4c23bc7b53dfce93b4afb760a1a2f265fbdf",
-  "m1-2/walk.js": "be1bb304fba31c46bbbba2fed61fd0237d0db2a1b527061d088d1d5981ad0a4d"
+  "m1-2/walk.js": "be1bb304fba31c46bbbba2fed61fd0237d0db2a1b527061d088d1d5981ad0a4d",
+  "m2/dock.js": "e8981ea94d511b34bff2537250785c40737473597fcd82237e804bb48b99a1c7",
+  "m2/main.js": "a4662c3f866475f35fd2d47ef6b5d72e80b189daa6450903c572fa96667d28ea",
+  "m2/mol.js": "0cba70f6531307a9c8156fb985386f2d37b01f74c16749ba370ae739288a26a7",
+  "m2/panels.js": "b2cbb97279ab60459d0c61b76d819a3e257a5134d52cd5d886a39b988c408a48",
+  "m2/pocket.js": "08460fa61e62f3b392a20394dee071c9f95d7f86671ca7e39ebf95e3728e59b9",
+  "m2/story.js": "b1af2252814064aec3267f35cd4f31a1ed3b4e6e88960d983af8e2a690fd7878",
+  "pocket/index.html": "0247efb4547da1f248f357f786cce5b4047a90eb945c4a69d0d836ab8280d201"
  }
 }

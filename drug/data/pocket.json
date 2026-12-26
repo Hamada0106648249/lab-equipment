@@ -1,0 +1,198 @@
+{
+ "source": "7BVQ, human beta1 adrenergic receptor with carazolol",
+ "offset": 1000,
+ "membrane": {
+  "midplane": 0.0,
+  "belt": 31.5,
+  "headToHead": 41.7
+ },
+ "helices": [
+  {
+   "n": 1,
+   "a": 54,
+   "b": 89
+  },
+  {
+   "n": 2,
+   "a": 90,
+   "b": 120
+  },
+  {
+   "n": 3,
+   "a": 127,
+   "b": 165
+  },
+  {
+   "n": 4,
+   "a": 166,
+   "b": 198
+  },
+  {
+   "n": 5,
+   "a": 221,
+   "b": 256
+  },
+  {
+   "n": 6,
+   "a": 316,
+   "b": 350
+  },
+  {
+   "n": 7,
+   "a": 355,
+   "b": 378
+  }
+ ],
+ "pocket": {
+  "centre": [
+   3.08,
+   3.61,
+   9.16
+  ],
+  "saltBridge": 2.47,
+  "key": [
+   138,
+   228,
+   229,
+   232,
+   363
+  ],
+  "residues": [
+   {
+    "resi": 134,
+    "resn": "TRP",
+    "code": "W",
+    "d": 3.31
+   },
+   {
+    "resi": 135,
+    "resn": "THR",
+    "code": "T",
+    "d": 3.82
+   },
+   {
+    "resi": 138,
+    "resn": "ASP",
+    "code": "D",
+    "d": 2.47
+   },
+   {
+    "resi": 139,
+    "resn": "VAL",
+    "code": "V",
+    "d": 3.52
+   },
+   {
+    "resi": 142,
+    "resn": "VAL",
+    "code": "V",
+    "d": 3.9
+   },
+   {
+    "resi": 143,
+    "resn": "THR",
+    "code": "T",
+    "d": 3.64
+   },
+   {
+    "resi": 218,
+    "resn": "PHE",
+    "code": "F",
+    "d": 3.28
+   },
+   {
+    "resi": 220,
+    "resn": "THR",
+    "code": "T",
+    "d": 4.24
+   },
+   {
+    "resi": 224,
+    "resn": "TYR",
+    "code": "Y",
+    "d": 3.92
+   },
+   {
+    "resi": 225,
+    "resn": "ALA",
+    "code": "A",
+    "d": 4.19
+   },
+   {
+    "resi": 228,
+    "resn": "SER",
+    "code": "S",
+    "d": 2.84
+   },
+   {
+    "resi": 229,
+    "resn": "SER",
+    "code": "S",
+    "d": 3.6
+   },
+   {
+    "resi": 232,
+    "resn": "SER",
+    "code": "S",
+    "d": 3.49
+   },
+   {
+    "resi": 337,
+    "resn": "TRP",
+    "code": "W",
+    "d": 3.76
+   },
+   {
+    "resi": 340,
+    "resn": "PHE",
+    "code": "F",
+    "d": 3.93
+   },
+   {
+    "resi": 341,
+    "resn": "PHE",
+    "code": "F",
+    "d": 3.94
+   },
+   {
+    "resi": 344,
+    "resn": "ASN",
+    "code": "N",
+    "d": 3.28
+   },
+   {
+    "resi": 363,
+    "resn": "ASN",
+    "code": "N",
+    "d": 3.28
+   },
+   {
+    "resi": 367,
+    "resn": "TYR",
+    "code": "Y",
+    "d": 3.46
+   }
+  ]
+ },
+ "asp138": {
+  "od": [
+   1.18,
+   -1.58,
+   8.56
+  ]
+ },
+ "extent": [
+  [
+   -24.2,
+   21.4
+  ],
+  [
+   -24.7,
+   23.1
+  ],
+  [
+   -35.1,
+   31.7
+  ]
+ ]
+}

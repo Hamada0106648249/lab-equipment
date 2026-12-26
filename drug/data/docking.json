@@ -1,0 +1,99 @@
+{
+ "carazolol": [
+  {
+   "score": -9.82,
+   "rmsd": 0.51,
+   "asp": 2.99
+  },
+  {
+   "score": -9.11,
+   "rmsd": 6.33,
+   "asp": 4.11
+  },
+  {
+   "score": -9.0,
+   "rmsd": 5.53,
+   "asp": 3.94
+  },
+  {
+   "score": -8.94,
+   "rmsd": 1.55,
+   "asp": 3.84
+  },
+  {
+   "score": -8.81,
+   "rmsd": 4.28,
+   "asp": 4.62
+  },
+  {
+   "score": -8.59,
+   "rmsd": 3.94,
+   "asp": 6.07
+  },
+  {
+   "score": -8.57,
+   "rmsd": 4.77,
+   "asp": 4.34
+  },
+  {
+   "score": -8.56,
+   "rmsd": 4.72,
+   "asp": 6.34
+  },
+  {
+   "score": -8.12,
+   "rmsd": 9.3,
+   "asp": 3.12
+  }
+ ],
+ "bisoprolol": [
+  {
+   "score": -7.72,
+   "rmsd": null,
+   "asp": 5.26
+  },
+  {
+   "score": -7.67,
+   "rmsd": null,
+   "asp": 5.41
+  },
+  {
+   "score": -7.57,
+   "rmsd": null,
+   "asp": 5.22
+  },
+  {
+   "score": -7.47,
+   "rmsd": null,
+   "asp": 7.46
+  },
+  {
+   "score": -7.45,
+   "rmsd": null,
+   "asp": 3.93
+  },
+  {
+   "score": -7.39,
+   "rmsd": null,
+   "asp": 6.86
+  },
+  {
+   "score": -7.39,
+   "rmsd": null,
+   "asp": 5.91
+  },
+  {
+   "score": -7.33,
+   "rmsd": null,
+   "asp": 5.95
+  },
+  {
+   "score": -7.29,
+   "rmsd": null,
+   "asp": 13.95
+  }
+ ],
+ "crystal": {
+  "asp": 2.47
+ }
+}
