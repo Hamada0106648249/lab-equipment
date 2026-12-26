@@ -1,7 +1,7 @@
 // The tutor window and the contents list. English only, and deliberately plain: the molecules are the subject,
 // the panel is only there to say what is being looked at.
 import * as T from '../lib/three.min.js';
-import { Panel, C, font, rr, wrapText, lines, badge, plate } from './gfx.js';
+import { Panel, C, font, rr, wrapText, lines, badge, plate, plot } from './gfx.js';
 import { STATIONS, STEPS, ABOUT } from './story.js';
 
 // These scenes are open space, so a panel only needs to sit in front of the visitor at a readable height.
@@ -109,4 +109,59 @@ export class Note {
   }
   put(x, y, z) { this.mesh.position.set(x, y, z); return this; }
   face(head) { this.mesh.lookAt(head); }
+}
+
+// A results board: the docking run's own numbers, drawn so a student can read the argument off the axes.
+
+export class Board extends Panel {
+  constructor(app, data) {
+    super(.80, .47, 1000, { alpha: true });
+    this.app = app; this.d = data; this.mesh.renderOrder = 24; this.mesh.visible = false;
+    this.paint = (x, w, h) => this.render(x, w, h);
+    app.scene.add(this.mesh); this.draw();
+  }
+  render(x, w, h) {
+    const D = this.d; if (!D) return;
+    x.clearRect(0, 0, w, h);
+    rr(x, 0, 0, w, h, 20, '#f7fafaf2', '#ffffff55', 3);
+    font(x, 26, 700); x.fillStyle = INK; x.fillText('What the docking actually did', 26, 42);
+    font(x, 18, 500); x.fillStyle = C.soft;
+    x.fillText('AutoDock Vina 1.2.5 · box 22 Å · nine poses each', 26, 68);
+
+    // left: score against how far each pose is from the crystal answer
+    const X = 62, Y = 112, W = 350, H = 180;
+    font(x, 17, 500);
+    const [px, py] = plot(x, X, Y, W, H, { xr: [0, 10], yr: [-10.2, -7], xt: [0, 2, 4, 6, 8, 10], yt: [-10, -9, -8, -7],
+      xl: 'RMSD to the crystal pose, Å', yl: 'score, kcal/mol', fs: 16 });
+    x.strokeStyle = '#b8c6cc'; x.setLineDash([5, 5]); x.lineWidth = 1.5;
+    x.beginPath(); x.moveTo(px(2), Y); x.lineTo(px(2), Y + H); x.stroke(); x.setLineDash([]);
+    font(x, 15, 600); x.fillStyle = '#7d8f97'; x.fillText('2 Å: the usual bar', px(2) + 6, Y + 15);
+    for (const p of D.carazolol) {
+      const best = p.rmsd < 1;
+      x.beginPath(); x.arc(px(Math.min(9.9, p.rmsd)), py(Math.max(-10.1, p.score)), best ? 9 : 6, 0, 7);
+      x.fillStyle = best ? TEAL : '#9fb4bc'; x.fill();
+    }
+    font(x, 17, 650); x.fillStyle = TEAL;
+    x.fillText('carazolol put back into its own site', X, Y + H + 54);
+    font(x, 16, 500); x.fillStyle = C.text;
+    x.fillText('best score is also the best pose, at 0.51 Å', X, Y + H + 76);
+
+    // right: how close each pose brings the amine to the anchor
+    const X2 = 560, W2 = 350;
+    const [qx, qy] = plot(x, X2, Y, W2, H, { xr: [2, 10], yr: [-10.2, -7], xt: [2, 4, 6, 8, 10], yt: [-10, -9, -8, -7],
+      xl: 'amine to Asp138, Å', yl: '', fs: 16 });
+    x.strokeStyle = '#2bbd9c'; x.lineWidth = 2; x.setLineDash([4, 4]);
+    x.beginPath(); x.moveTo(qx(D.crystal.asp), Y); x.lineTo(qx(D.crystal.asp), Y + H); x.stroke(); x.setLineDash([]);
+    font(x, 15, 650); x.fillStyle = '#17807a'; x.fillText('crystal: 2.47 Å', qx(2.47) + 6, Y + 15);
+    for (const p of D.carazolol) { x.beginPath(); x.arc(qx(Math.min(9.9, p.asp)), qy(Math.max(-10.1, p.score)), 6, 0, 7); x.fillStyle = '#4fd2c2'; x.fill(); }
+    for (const p of D.bisoprolol) { x.beginPath(); x.arc(qx(Math.min(9.9, p.asp)), qy(Math.max(-10.1, p.score)), 6, 0, 7); x.fillStyle = '#ff5fa8'; x.fill(); }
+    font(x, 17, 650); x.fillStyle = '#c0407e'; x.fillText('every bisoprolol pose misses the anchor', X2, Y + H + 54);
+    font(x, 16, 500); x.fillStyle = C.text;
+    x.fillText('nine poses, none nearer than 3.9 Å', X2, Y + H + 76);
+
+    rr(x, 26, h - 92, w - 52, 66, 12, '#fdf3e8', '#e6c9a8', 2);
+    font(x, 18, 600); x.fillStyle = WARM; x.fillText('A score that ranks well on a ligand you can check', 44, h - 62);
+    font(x, 18, 500); x.fillStyle = C.text; x.fillText('can still be confidently wrong on the next one.', 44, h - 38);
+  }
+  put(on) { this.mesh.visible = on; }
 }

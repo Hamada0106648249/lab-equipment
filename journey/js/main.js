@@ -2,7 +2,7 @@
 import * as T from '../lib/three.min.js';
 import { U, brand } from './gfx.js';
 import { Input } from './input.js';
-import { Tutor, Menu, inFront } from './ui.js';
+import { Tutor, Menu, Board, inFront } from './ui.js';
 import { STATIONS, STEPS } from './story.js';
 import { World, MembraneWorld, BloodWorld, GutWorld, StomachWorld, WORLD_OF, SHOT, ENV, pinsFor } from './scenes.js';
 import { Labels } from './labels.js';
@@ -59,6 +59,7 @@ async function worldFor(id) {
 
 app.labels = new Labels(app);
 app.voice = new Voice(app);
+fetch('data/docking.json' + REV).then(r => r.json()).then(d => { app.board = new Board(app, d); app.input.panels.push(app.board); }).catch(() => { });
 app.tutor = new Tutor(app);
 app.menu = new Menu(app);
 app.input.panels = [app.tutor, app.menu];
@@ -79,6 +80,14 @@ async function enter(i, k) {
   if (w.only) w.only(shot.show || { mem: 1, skin: 1, drug: 1 });
   if (w.wobble) { w.shaking = st.id === 'motion'; w.wobble(w.shaking ? 1 : 0, 0); }
   w.frame(shot.at, shot.scale, shot.put);
+  const wantBoard = st.id === 'pocket' || st.id === 'energy';
+  if (app.board) {
+    app.board.put(wantBoard);
+    if (wantBoard) {
+      app.board.mesh.position.set(-1.00, 1.45, -1.30);
+      app.board.mesh.rotation.set(0, Math.PI / 5, 0);
+    }
+  }
   app.labels.use(w.group);
   app.labels.set(pinsFor(w, st.id));
   const e = ENV[st.env] || ENV.membrane;
@@ -92,7 +101,7 @@ async function enter(i, k) {
 app.goStation = (i, k = 0) => { app.fade(.5, () => enter(Math.max(0, Math.min(STATIONS.length - 1, i)), k)); };
 app.goStep = k => { app.tutor.at(app.s, k); app.k = app.tutor.k; app.voice.say(STATIONS[app.s].id + '_' + app.k); };
 
-function placeTutor() { app.tutor.mesh.visible = true; inFront(app.tutor.mesh, app, 1.08, .52); }
+function placeTutor() { app.tutor.mesh.visible = true; inFront(app.tutor.mesh, app, 1.10, .44); }
 
 // ---- every frame
 let last = 0, nf = 0, t0 = 0, settle = 0, low = 0;
