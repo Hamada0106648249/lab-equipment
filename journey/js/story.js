@@ -99,13 +99,17 @@ export const STEPS = {
       k: 'Where a real ΔG comes from' }
   ],
   signal: [
-    { t: 'Now watch what happens without the drug. Adrenaline arrives, binds the same pocket, and the receptor changes shape: the sixth helix swings outward on the inner face.',
-      k: 'Activation' },
-    { t: 'That opening lets a G protein dock. Gs takes up GTP, breaks apart, and its alpha subunit switches on adenylyl cyclase, which turns ATP into cyclic AMP by the thousand.',
+    { t: 'Now watch what happens without the drug. This is the same receptor, but with an agonist in the pocket and its G protein attached underneath, solved by cryo-electron microscopy.',
+      k: 'The receptor switched on' },
+    { t: 'Compare it with the resting receptor you were standing in a moment ago. I laid one on the other using only the helices that do not move, which matched to 1.21 ångström, and then measured the one that does.',
+      k: 'How you measure a shape change' },
+    { t: 'The sixth helix has swung 12.4 ångström at the inner end and barely moved at the outer end. It pivots rather than slides. The grey trace shows where it used to be, and the gap between grey and violet is the whole of activation.',
+      k: 'Twelve ångström' },
+    { t: 'That opening is what the G protein docks into. Gs lets go of GDP, takes up GTP, breaks apart, and its alpha subunit switches on adenylyl cyclase, which turns ATP into cyclic AMP by the thousand.',
       k: 'Amplification' },
     { t: 'Cyclic AMP wakes protein kinase A, which adds phosphates to the ion channels that set the pace of the heartbeat. The pacemaker current rises and the heart speeds up.',
       k: 'The cascade' },
-    { t: 'The drug does none of this. It fills the pocket and holds the receptor in its resting shape. It starts nothing. It only makes sure adrenaline cannot.',
+    { t: 'The drug does none of this. It fills the pocket, holds the receptor in its resting shape, and the helix never swings. It starts nothing. It only makes sure adrenaline cannot.',
       k: 'An antagonist blocks, it does not act' }
   ],
   heart: [
@@ -125,5 +129,6 @@ export const ABOUT = [
   'Docking: AutoDock Vina 1.2.5, box 22 Å on the crystal ligand centroid, exhaustiveness 16 for carazolol and 32 for bisoprolol. Redocking carazolol reproduced the crystal pose at 0.51 Å RMSD.',
   'Six residues whose side chains were not resolved in the crystal (all truncated at CB) were modelled as alanine for docking. The nearest is 14.9 Å from the pocket, so none can affect the result.',
   'Small molecules (bisoprolol, cyclic AMP, ATP, adrenaline) were built from their structures and energy-minimised. Their formulas were checked.',
+  'Active state: PDB 7JJO, the β1 receptor with isoprenaline and the Gs heterotrimer, by cryo-EM. That receptor is turkey, not human: 81% identical to the human sequence across the aligned residues. Superposed onto the human resting structure on TM1 to TM5 and TM7 at 1.21 Å RMSD. Nanobody 35, used to stabilise the complex for imaging, has been removed.',
   'Anything shown that is modelled rather than measured is labelled in the text where it appears.'
 ];

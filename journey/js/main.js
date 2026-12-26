@@ -4,7 +4,7 @@ import { U, brand } from './gfx.js';
 import { Input } from './input.js';
 import { Tutor, Menu, Board, inFront } from './ui.js';
 import { STATIONS, STEPS } from './story.js';
-import { World, MembraneWorld, BloodWorld, GutWorld, StomachWorld, WORLD_OF, SHOT, ENV, pinsFor } from './scenes.js';
+import { World, MembraneWorld, BloodWorld, GutWorld, StomachWorld, SignalWorld, WORLD_OF, SHOT, ENV, pinsFor } from './scenes.js';
 import { Labels } from './labels.js';
 import { Voice } from './voice.js';
 import { sky } from './palette.js';
@@ -50,7 +50,7 @@ const worlds = {};
 async function worldFor(id) {
   const kind = WORLD_OF[id] || 'membrane';
   if (!worlds[kind]) {
-    const K = { membrane: MembraneWorld, blood: BloodWorld, gut: GutWorld, stomach: StomachWorld }[kind] || World;
+    const K = { membrane: MembraneWorld, blood: BloodWorld, gut: GutWorld, stomach: StomachWorld, signal: SignalWorld }[kind] || World;
     worlds[kind] = new K(app, kind);
   }
   return worlds[kind].ready();
@@ -79,7 +79,7 @@ async function enter(i, k) {
   if (w.glass) w.glass(shot.glass ?? 1);
   if (w.only) w.only(shot.show || { mem: 1, skin: 1, drug: 1 });
   if (w.wobble) { w.shaking = st.id === 'motion'; w.wobble(w.shaking ? 1 : 0, 0); }
-  w.frame(shot.at, shot.scale, shot.put);
+  w.frame(shot.at, shot.scale, shot.put, shot.spin || 0);
   const wantBoard = st.id === 'pocket' || st.id === 'energy';
   if (app.board) {
     app.board.put(wantBoard);

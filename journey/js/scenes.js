@@ -24,9 +24,12 @@ export class World {
   async ready() { if (!this.built) { await this.build(); this.built = true; } return this; }
   show(on) { this.group.visible = on; }
   // put a point of the model at a chosen place in the room, at a chosen size
-  frame(modelPoint, scale, worldPoint) {
+  frame(modelPoint, scale, worldPoint, spin = 0) {
+    this.group.rotation.set(-Math.PI / 2, 0, 0);
+    this.group.rotateOnWorldAxis(new T.Vector3(0, 1, 0), spin);
     this.group.scale.setScalar(scale);
-    const p = up(...modelPoint).multiplyScalar(scale);
+    this.group.updateMatrixWorld(true);
+    const p = up(...modelPoint).applyAxisAngle(new T.Vector3(0, 1, 0), spin).multiplyScalar(scale);
     this.group.position.set(worldPoint[0] - p.x, worldPoint[1] - p.y, worldPoint[2] - p.z);
   }
   update() { }
@@ -155,7 +158,7 @@ export class MembraneWorld extends World {
 
 // Stations that have no world of their own yet show the membrane world, so the journey can be walked end to end.
 export const WORLD_OF = { stomach: 'stomach', gut: 'gut', blood: 'blood', surface: 'membrane',
-  pocket: 'membrane', motion: 'membrane', energy: 'membrane', signal: 'membrane', heart: 'none' };
+  pocket: 'membrane', motion: 'membrane', energy: 'membrane', signal: 'signal', heart: 'none' };
 
 // Where the visitor stands at each station, and what the world is doing.
 // Where the visitor stands at each station. The visitor is always at the room's origin looking towards -z,
@@ -173,8 +176,7 @@ export const SHOT = {
   stomach: { scale: .019, at: [0, -30, 0],     put: [0, 0.60, -2.35], cut: [0, 0, 0], glass: 1, show: {} },
   gut:     { scale: .026, at: [0, 0, 0],       put: [0, 1.05, -1.70], cut: [1, 1, -4], glass: 1, show: {} },
   blood:   { scale: .016, at: [0, 0, 0],       put: [0, 1.15, -1.90], cut: [0, 0, 0], glass: 1, show: {} },
-  signal:  { scale: .022, at: [0, 0, -30],     put: [0, 1.15, -1.90], cut: [1, 1, -4], glass: 1,
-             show: { mem: 1, skin: 1, camp: 1 } },
+  signal:  { scale: .018, at: [0, -10, -32],   put: [0, 1.20, -2.70], cut: [1, -1, -4], glass: 1, show: {}, spin: Math.PI },
   heart:   { scale: .018, at: [0, 0, 0],       put: [0, 1.10, -2.40], cut: [1, 1, -4], glass: 1,
              show: { mem: 1, skin: 1 } }
 };
@@ -182,6 +184,7 @@ export const SHOT = {
 
 // What is labelled at each station. `fixed` means the name stays on screen; the rest appear when pointed at.
 export function pinsFor(world, id) {
+  if (world instanceof SignalWorld) return signalPins(world);
   if (world instanceof StomachWorld) return stomachPins(world);
   if (world instanceof BloodWorld) return bloodPins(world);
   if (world instanceof GutWorld) return gutPins(world);
@@ -405,4 +408,62 @@ export function stomachPins(world) {
     { p: M.acid, name: 'pH 1 to 3', sub: 'At this acidity the amine on bisoprolol is protonated and the molecule carries a charge. Charged molecules dissolve well and cross membranes badly.', kind: 'fact' },
     { p: [0, 150, 0], name: 'The packing is drawn', sub: 'Bisoprolol is a real molecule here, built and energy-minimised. How the molecules stack in a real tablet is not this; no crystal structure is being shown.', kind: 'care' }
   ];
+}
+
+// ---- Inside the cell: the receptor switched on, with the G protein docked underneath it.
+export class SignalWorld extends World {
+  async build() {
+    const L = ENV.cell, lit = { fogNear: L.near, fogFar: L.far, fog: L.fog };
+    const all = read(await (await fetch('data/b1ar_active.pdb' + (window.REV || ''))).text());
+    const rec = all.filter(a => a.chain === 'R' && !a.het);
+    const ga = all.filter(a => a.chain === 'A'), gb = all.filter(a => a.chain === 'B'), gg = all.filter(a => a.chain === 'G');
+    const iso = all.filter(a => a.resn === '5FW');
+    this.rec = rec;
+
+    const occ = footprint(rec, { zLo: -20, zHi: 20, clear: 5.0 });
+    this.lip = bilayer({ width: 170, depth: 170, occupied: occ, seed: 17 });
+    this.mem = atoms(this.lip, { ao: occlusion(this.lip, { cut: 9 }),
+      material: atomMaterial(Object.assign({ scale: .8 }, lit)), colour: LIPID_COLOUR() });
+    this.orig = this.mem.geometry.getAttribute('iPos').array.slice();
+
+    const skin = (A, col) => surface(A, Object.assign({ colour: () => col, blob: 4, grow: .62, res: .75 }, lit));
+    this.skinR = skin(rec, C.receptor);
+    this.skinA = skin(ga, C.gprotein);
+    this.skinB = skin(gb, 0x3f86c8);
+    this.skinG = skin(gg, 0x5fc47a);
+
+    const ic = a => elemColour(a.e, C.camp);
+    this.iso = new T.Group();
+    this.iso.add(atoms(iso, { ao: occlusion(iso, { cut: 7 }), material: atomMaterial(Object.assign({ scale: .40 }, lit)), colour: ic }));
+    this.iso.add(bonds(iso, Object.assign({ radius: .26, colour: ic }, lit)));
+
+    // the resting position of helix six, as a ghost, so the swing can be seen rather than described
+    const old = read(await (await fetch('data/b1ar.pdb' + (window.REV || ''))).text());
+    const ghost = old.filter(a => !a.het && a.resi >= 1316 && a.resi <= 1354 && a.name === 'CA');
+    this.ghost = atoms(ghost, { ao: null, material: atomMaterial(Object.assign({ scale: 1.5 }, lit)), colour: () => 0x6a7f94 });
+    this.ghost.material.transparent = true; this.ghost.material.depthWrite = false;
+
+    this.group.add(this.mem, this.skinR, this.skinA, this.skinB, this.skinG, this.iso, this.ghost);
+    const mid = A => [0, 1, 2].map(k => A.reduce((t, a) => t + a['xyz'[k]], 0) / A.length);
+    const tm6 = rec.filter(a => a.resi >= 282 && a.resi <= 292 && a.name === 'CA');
+    this.marks = { ga: mid(ga), gb: mid(gb), gg: mid(gg), iso: mid(iso),
+      tm6: tm6.length ? mid(tm6) : mid(rec), ghost: mid(ghost), rec: mid(rec) };
+  }
+  cut(axis, sign, at = -4) { MembraneWorld.prototype.cut.call(this, axis, sign, at); }
+  only() { } glass() { }
+}
+
+export function signalPins(world) {
+  const M = world.marks; if (!M) return [];
+  const P = [];
+  const add = (p, name, sub, o = {}) => { if (p) P.push(Object.assign({ p, name, sub, kind: o.care ? 'care' : 'fact' }, o)); };
+  add(M.iso, 'Isoprenaline', 'The agonist, in the same pocket a β-blocker would fill. This is what the drug keeps out.', { fixed: true, off: [0, .40, 0] });
+  add(M.tm6, 'Helix six, swung out', 'Measured from these two structures: 12.4 Å at the cytoplasmic end, tapering to under 1 Å at the other. The helix pivots rather than slides.', { fixed: true, off: [0, .36, 0] });
+  add(M.ghost, 'Where helix six was', 'The grey trace is the same helix in the resting receptor. The gap between grey and violet is the whole of activation.', {});
+  add(M.ga, 'Gs alpha', 'Docks into the opening helix six leaves behind, lets go of GDP, takes up GTP, and breaks away to switch on adenylyl cyclase.', { fixed: true, off: [0, .44, 0] });
+  add(M.gb, 'G beta', 'Stays with gamma. The beta-gamma pair has signalling jobs of its own.', {});
+  add(M.gg, 'G gamma', 'Anchored to the membrane by a lipid tail in life, though the tail is not resolved here.');
+  add([0, 0, 110], 'This receptor is turkey, not human', 'No structure of the active human β1 receptor with Gs exists that I could reach. The turkey receptor is 81% identical to the human one across the aligned residues, and the two superpose to 1.21 Å over the helices that do not move, so the mechanism is sound. The sequence is not human.', { care: true });
+  add([0, 0, 96], 'A nanobody has been removed', 'The deposited structure includes nanobody 35, used to hold the complex still for imaging. It is a laboratory tool, not part of the biology, so it is not shown.', { care: true });
+  return P;
 }
