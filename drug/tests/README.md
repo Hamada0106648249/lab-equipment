@@ -11,6 +11,20 @@ They read the page's state to judge the result and never call the page's own met
     python3 run.py --fault mute          # trigger and grip events never arrive
     python3 run.py --mutate shadow-at    # a fault put in on purpose: the run must fail
     python3 reentry.py                   # start without controllers, leave VR, return
+    python3 run_r1.py --layers                           # the receptor test, /drug/receptor/
+    python3 run_r1.py --layers --start 0.5,1.65,0.4,0.9  # the same, for a person who does not stand at the centre
+    python3 run_r1.py --shell                            # the Milestone 1 checks, on the receptor page
+    python3 run_r1.py --mutate old-eye                   # the fault of build M2.4 put back: the run must fail
+    python3 run_r1.py --pocket --url http://localhost:8123/lab-equipment/drug/pocket/   # the same picture checks on M2.4: it fails
+
+Why build M2.4 passed here and failed on the headset: `m2/mol.js` called `getWorldPosition()` on the eye camera while
+drawing. That rebuilds the eye's matrix without the visitor's own movement, so everything drawn after the receptor
+(membrane, panels, controllers, lasers) landed 1.1 m or more from its place. The page's state was correct, so every
+check on the state passed. `run_r1.py` therefore also checks the picture: `place` compares the matrix each thing was
+drawn with against the true one, and `pixels` looks for both cursors in a screenshot of both eyes.
+
+`--layers` draws through a projection layer, as the headset does. IWER 2.11 replaces its own polyfill after installing
+it, so the flag in `run.py` has no effect; `run_r1.py` keeps the polyfill in place.
 
 A pass here is only the condition for asking for a test on the real headset. It does not replace it.
 
