@@ -20,6 +20,11 @@ They read the page's state to judge the result and never call the page's own met
     python3 run_r2.py --layers --mutate old-eye          # three old faults put back, one at a time: each run must fail
     python3 run_r2.py --layers --mutate resize           # two hands resize carazolol (build M2.4)
     python3 run_r2.py --layers --mutate deep-laser       # the laser ends up to 46 mm inside the surface (builds M2.4 and R1.0)
+    python3 run_r3.py --layers                           # the live readout, /drug/score/. It takes --start and --fault too
+    python3 run_r3.py --layers --mutate every-frame      # the old station's fault put back: the panel is drawn on every frame
+    python3 run_r3.py --layers --mutate in-the-way       # the readout may stand between a hand and the pocket
+    python3 run_r3.py --layers --mutate wrong-oxygen     # the distance goes to Asp138 OD1, not OD2. The three faults of R2 work here too
+    python3 run_r3.py --layers --mutate old-eye --start 0.5,1.65,0.4,0.9   # this one shows only away from the centre: from 0,0 the first checks pass
 
 Why build M2.4 passed here and failed on the headset: `m2/mol.js` called `getWorldPosition()` on the eye camera while
 drawing. That rebuilds the eye's matrix without the visitor's own movement, so everything drawn after the receptor
@@ -31,6 +36,11 @@ drawn with against the true one, and `pixels` looks for both cursors in a screen
 it, so the flag in `run.py` has no effect; `run_r1.py` keeps the polyfill in place.
 
 `run_r2.py` judges the pose from the coordinate files (`data/b1ar.pdb`, `data/carazolol.pdb`), not from the page's own numbers.
+
+`run_r3.py` works out the three numbers itself, from `data/b1ar.pdb` and `data/carazolol.pdb`, and compares them with the
+words written on the panel's canvas. It also watches every frame of the whole run: is the readout in view while carazolol
+is in a hand, is it ever between a hand and the pocket or in the path of a ray, how often is it drawn, how many texts are
+there. The test drives the clock, so a frame rate or a late frame in its report says nothing about the headset.
 
 A pass here is only the condition for asking for a test on the real headset. It does not replace it.
 

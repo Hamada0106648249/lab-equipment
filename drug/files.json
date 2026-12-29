@@ -3,9 +3,10 @@
  "pocket": "M2.4",
  "receptor": "R1.0",
  "dock": "R2.0",
+ "score": "R3.0",
  "files": {
-  "build.json": "589721886a15cd469547754e5181f08e0c6b3ad73662e5c243e2f14fd3ffcfe6",
-  "check.html": "4c2eac65161a59b3ebe2df76dd9aad6f8d218f3a340541e9ceebabdb34a79b5d",
+  "build.json": "4312187294632b3f033e7f977cde28d60cf6b18b9a1955ce52a72436395a6616",
+  "check.html": "96bc2d7707725b3b9c02f793b14a614f1c764a33e45a220daf08b6ae851f38f1",
   "data/b1ar.pdb": "6d6ade4b84b605a43dbec42e5b4c8373b1b2dd39c7d21cf565a9cb9525f0f06a",
   "data/bisoprolol.pdb": "de8903fffa0be893bad8e99404f1472d053fabdf70e2d44097d4bd4ce0ee6284",
   "data/bisoprolol_docked.pdb": "68acc25609e588e5aa780ae6afa9b57a46acd5f7e5ce5981ad744d142f1ff8ec",
@@ -73,6 +74,12 @@
   "r2/receptor.js": "3f878e614a1944767bfa3b80eb3972a76693c3cb7d3b9311f8cf840bd594ded4",
   "r2/stand.js": "a8a46c1c97c6a3c7a4ce75bfa82118bebc5ccff745f3df4a5000c48ebc7891bd",
   "r2/witness.js": "ac0e6cb6fb03cbad6eabcbbee3967f73595430736ad89eca16b4b60822b6beb1",
-  "receptor/index.html": "1bab606cd9467aa0ba4916b705cbad15c300520228f7c86c16ce82e3eb7cc3ca"
+  "r3/check.js": "7816fb9ead48752eeec19613ef5fdc4d94d26066fcf8df9a76985484dd81ef3c",
+  "r3/main.js": "c915333cfac1a73a799f195bdf2f0b16264aaed79a244e6d7dc509fef203856c",
+  "r3/readout.js": "553933402437a996ced3be94144947b9fd743db18f4a21e9fd85b164c100d27b",
+  "r3/score.js": "beabe2bc16884c800954549c270f6887c6d9e73c389d2830f8747fe534433d7a",
+  "r3/witness.js": "041d25f86857404d0703fc589cc529cae9fc159bfd20fb2a98b26bc758801150",
+  "receptor/index.html": "1bab606cd9467aa0ba4916b705cbad15c300520228f7c86c16ce82e3eb7cc3ca",
+  "score/index.html": "9438aa43f35cb60a06b5ab64703566c7189df20563d68d62e4d4f18c21ea51dc"
  }
 }
