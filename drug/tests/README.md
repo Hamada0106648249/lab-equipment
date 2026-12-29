@@ -25,6 +25,15 @@ They read the page's state to judge the result and never call the page's own met
     python3 run_r3.py --layers --mutate in-the-way       # the readout may stand between a hand and the pocket
     python3 run_r3.py --layers --mutate wrong-oxygen     # the distance goes to Asp138 OD1, not OD2. The three faults of R2 work here too
     python3 run_r3.py --layers --mutate old-eye --start 0.5,1.65,0.4,0.9   # this one shows only away from the centre: from 0,0 the first checks pass
+    python3 run_r4.py --layers                           # the membrane, /drug/membrane/. It takes --start and --fault too
+    python3 run_r4.py --layers --mutate thin             # a sheet 2 angstrom too thin
+    python3 run_r4.py --layers --mutate off-place        # a lipid comes home 3 mm beside its place
+    python3 run_r4.py --layers --mutate no-gap           # the lipid is in the hand and still in the sheet
+    python3 run_r4.py --layers --mutate back-first       # the hidden atoms are drawn first, so the chip can skip nothing
+    python3 run_r4.py --layers --mutate into-sheet       # the stick carries the visitor into the lipids
+    python3 run_r4.py --layers --mutate far-counts       # box 8 ticks in the middle of the room. The faults of R2 and R3 work here too
+    python3 cost.py                                      # the drawing work of /score/ and /membrane/ at the same places
+    python3 lipid.py                                     # builds the lipid shapes again and rewrites data/lipid.json
 
 Why build M2.4 passed here and failed on the headset: `m2/mol.js` called `getWorldPosition()` on the eye camera while
 drawing. That rebuilds the eye's matrix without the visitor's own movement, so everything drawn after the receptor
@@ -41,6 +50,20 @@ it, so the flag in `run.py` has no effect; `run_r1.py` keeps the polyfill in pla
 words written on the panel's canvas. It also watches every frame of the whole run: is the readout in view while carazolol
 is in a hand, is it ever between a hand and the pocket or in the path of a ray, how often is it drawn, how many texts are
 there. The test drives the clock, so a frame rate or a late frame in its report says nothing about the headset.
+
+`run_r4.py` keeps every check of `run_r3.py`. It works out where each atom of the first three rows of lipids has to be, from
+`data/lipid.json` and `data/pocket.json`, and compares that with what is sent to the graphics chip, with where the laser ends
+and with the name that appears. `picture` takes one lipid out of sight and looks at the picture: a gap must appear exactly
+there, and the picture must be the same as before when the lipid is home again.
+
+`cost.js` counts how often the shaders run for one frame of both eyes, with the page's own shapes, order and depth test, at
+the size of the headset's picture. The flat squares of R1.0 to R3.0 compute their own depth, so each of them costs its whole
+square, hidden or not. The domes of R4.0 (`r4/domes.js`) are plain geometry, so hidden parts are skipped. The count compares
+two pages. It is not a frame rate and does not prove one.
+
+`lipid.py` grows twelve shapes of one phosphatidylcholine from standard bond lengths and angles, until they fit the measured
+bilayer in `data/pocket.json`. It reads no other coordinates, so nothing in `data/lipid.json` comes from a simulation or from
+a file with a licence of its own.
 
 A pass here is only the condition for asking for a test on the real headset. It does not replace it.
 
