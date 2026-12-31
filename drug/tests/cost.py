@@ -11,14 +11,16 @@ def measure(p,page):
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
     g=b.new_context(viewport={'width':1200,'height':600}).new_page(); g.set_default_timeout(900000); g.on('pageerror',lambda e: print('PAGE',str(e)[:300]))
     g.add_init_script(path='driver.js'); g.add_init_script(path=IWER)
-    g.add_init_script(KEEP+"window.xr=new IWER.XRDevice(IWER.metaQuest3,{stereoEnabled:true}); xr.installRuntime({forceInstall:true,polyfillLayers:true}); xr.position.set(0,1.65,0); Object.defineProperty(window,'M1',{configurable:true,get(){return window.R4||window.R3||window.R2||window.R1}});")
+    g.add_init_script(KEEP+"window.xr=new IWER.XRDevice(IWER.metaQuest3,{stereoEnabled:true}); xr.installRuntime({forceInstall:true,polyfillLayers:true}); xr.position.set(0,1.65,0); Object.defineProperty(window,'M1',{configurable:true,get(){return window.R5||window.R4||window.R3||window.R2||window.R1}});")
     g.add_init_script(path='cost.js'); g.goto(BASE+page+'/'); g.wait_for_function('window.READY===true',timeout=120000)
     g.evaluate("()=>{CLOCK.hz=72; CLOCK.now=performance.now(); CLOCK.manual=true; window.__kick=setInterval(()=>{ if(CLOCK.queue.size && !window.__driving) D.step(1) },4) }")
     g.click('#enter'); g.wait_for_function('M1.renderer.xr.isPresenting',timeout=60000)
     g.evaluate("async()=>{ window.__driving=true; clearInterval(window.__kick); await D.step(60); await new Promise(r=>setTimeout(r,1500)); for(const s of ['left','right']) D.place(s,D.rest(s),D.rest(s).add(D.V(0,-1,0.2))); await D.step(20); }")
+    # the page of R5.0 starts at human size: go down first, with its button
+    g.evaluate("async()=>{ if(!M1.travel) return; const P=M1.check,b=P.buttons.find(b=>b.id==='travel'); D.place('right',D.rest('right'),D.centre(P,b)); await D.step(3); await D.trigger('right',true); await D.trigger('right',false); const r=M1.renderer.render; M1.renderer.render=()=>{}; await D.step(400); M1.renderer.render=r; await D.step(2); if(!M1.travel.here('protein')) throw new Error('it did not go down') }")
     out={}
     for state in ('closed','open'):
-        if state=='open': g.evaluate("async()=>{ const u=D.toDevice(D.V(0,1.65,0)),k=D.turnDevice(new M1.THREE.Quaternion()); xr.position.set(u.x,u.y,u.z); xr.quaternion.set(k.x,k.y,k.z,k.w); await D.step(3); const P=M1.check,b=P.buttons[0]; D.place('right',D.rest('right'),D.centre(P,b)); await D.step(3); await D.trigger('right',true); await D.trigger('right',false); const r=M1.renderer.render; M1.renderer.render=()=>{}; await D.step(140); M1.renderer.render=r; await D.step(2); if(M1.receptor.opened!==1) throw new Error('the pocket did not open') }")
+        if state=='open': g.evaluate("async()=>{ const u=D.toDevice(D.V(0,1.65,0)),k=D.turnDevice(new M1.THREE.Quaternion()); xr.position.set(u.x,u.y,u.z); xr.quaternion.set(k.x,k.y,k.z,k.w); await D.step(3); const P=M1.check,b=P.buttons.find(b=>b.id==='open'); D.place('right',D.rest('right'),D.centre(P,b)); await D.step(3); await D.trigger('right',true); await D.trigger('right',false); const r=M1.renderer.render; M1.renderer.render=()=>{}; await D.step(140); M1.renderer.render=r; await D.step(2); if(M1.receptor.opened!==1) throw new Error('the pocket did not open') }")
         for name,at,to in PLACES:
             if state=='closed' and 'pocket' in name: continue     # he would stand inside the receptor
             out[state,name]=g.evaluate("""async([p,t])=>{ const T=M1.THREE,m=new T.Matrix4().lookAt(D.V(...p),D.V(...t),D.V(0,1,0)),q=D.turnDevice(new T.Quaternion().setFromRotationMatrix(m)),v=D.toDevice(D.V(...p)); xr.position.set(v.x,v.y,v.z); xr.quaternion.set(q.x,q.y,q.z,q.w); await D.step(2);

@@ -32,7 +32,19 @@ They read the page's state to judge the result and never call the page's own met
     python3 run_r4.py --layers --mutate back-first       # the hidden atoms are drawn first, so the chip can skip nothing
     python3 run_r4.py --layers --mutate into-sheet       # the stick carries the visitor into the lipids
     python3 run_r4.py --layers --mutate far-counts       # box 8 ticks in the middle of the room. The faults of R2 and R3 work here too
-    python3 cost.py                                      # the drawing work of /score/ and /membrane/ at the same places
+    python3 run_r5.py --layers                           # the change of scale, /drug/arrive/. It takes --start and --fault too
+    python3 run_r5.py --layers --mutate jump-cut         # a silent rescale
+    python3 run_r5.py --layers --mutate too-slow         # a move of four seconds
+    python3 run_r5.py --layers --mutate not-quite        # it ends a thousandth too small
+    python3 run_r5.py --layers --mutate turns-him        # he is turned a little while the scale changes
+    python3 run_r5.py --layers --mutate no-tunnel        # the edges of the view stay open
+    python3 run_r5.py --layers --mutate fixed-number     # the number on the wrist does not come from his height
+    python3 run_r5.py --layers --mutate keeps-hold       # the hand takes what it holds along to the other size
+    python3 run_r5.py --layers --mutate panel-stays      # no panel is placed again after a move
+    python3 run_r5.py --layers --mutate four-texts       # four texts at once
+    python3 run_r5.py --layers --mutate no-warmth        # the first move has to wait for the shaders
+    python3 run_r5.py --layers --mutate old-eye-move     # the fault of M2.4 in the new part: only on the way, only away from the middle. The faults of R2 to R4 work here too
+    python3 cost.py                                      # the drawing work of /score/ and /membrane/ at the same places. python3 cost.py membrane arrive compares the last two
     python3 lipid.py                                     # builds the lipid shapes again and rewrites data/lipid.json
 
 Why build M2.4 passed here and failed on the headset: `m2/mol.js` called `getWorldPosition()` on the eye camera while
@@ -55,6 +67,14 @@ there. The test drives the clock, so a frame rate or a late frame in its report 
 `data/lipid.json` and `data/pocket.json`, and compares that with what is sent to the graphics chip, with where the laser ends
 and with the name that appears. `picture` takes one lipid out of sight and looks at the picture: a gap must appear exactly
 there, and the picture must be the same as before when the lipid is home again.
+
+`run_r5.py` keeps every check of `run_r4.py`, at protein size. The visit starts at human size, so it goes down first, with the
+button. What it says about the scale is measured from what is drawn: the distance of two atoms in the room, against their
+distance in `data/b1ar.pdb`. From that and from the height of the emulated headset it works out what the wrist bar has to say,
+and it reads the bar letter by letter from what is sent to the graphics chip. Every frame of every move is on a tape: the time
+it took, whether he was turned or lifted, whether the line was there. `metres` measures what belongs to his body at both sizes:
+walking, reach, the ring for a jump, the panel, the near and far planes. `places` goes down from five places in the room, `holding`
+with full hands. In `down`, the first move, every frame is drawn, and no shader may have to be built on the way.
 
 `cost.js` counts how often the shaders run for one frame of both eyes, with the page's own shapes, order and depth test, at
 the size of the headset's picture. The flat squares of R1.0 to R3.0 compute their own depth, so each of them costs its whole
