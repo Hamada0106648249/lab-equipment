@@ -6,10 +6,11 @@
  "score": "R3.0",
  "membrane": "R4.0",
  "arrive": "R5.0",
+ "second": "R6.0",
  "files": {
   "arrive/index.html": "ed439120ab94d8bf45575b8f267e32b31412e2e890afcddbdee8efdb5883d83d",
-  "build.json": "6a0c0898f55f34f3318972f6de5752950d2c1b596b128290907f0b9658a9ebff",
-  "check.html": "bc5daec6e5e48ce76be9a8ff8b5424875d5383fb843c9a07c378037674909136",
+  "build.json": "89bd667530a8a8fa0fbd2af01cde6b9927048c2fa0b42eb21ec9aeccabc10496",
+  "check.html": "0e621b9321652a328af013895b5eaadcccff7baad5c131e92c8c94f724685ab9",
   "data/b1ar.pdb": "6d6ade4b84b605a43dbec42e5b4c8373b1b2dd39c7d21cf565a9cb9525f0f06a",
   "data/bisoprolol.pdb": "de8903fffa0be893bad8e99404f1472d053fabdf70e2d44097d4bd4ce0ee6284",
   "data/bisoprolol_docked.pdb": "68acc25609e588e5aa780ae6afa9b57a46acd5f7e5ce5981ad744d142f1ff8ec",
@@ -103,7 +104,15 @@
   "r5/tunnel.js": "7c9cc1b50d8ee436d97bab77c663ad42cf1a32d79d371288ec1984a10a8df680",
   "r5/witness.js": "bef736086508841ae48bc7113ced193470a9335953aafbff1aa380abab01c119",
   "r5/wrist.js": "19d51193030b0759a072d7f4f0675915b0c28b110db557684dfc3807d85fe9f1",
+  "r6/check.js": "21f3e4b94d280524bf8525733e6e4c3aef492a293cd939d46d9d7490f924fb96",
+  "r6/main.js": "7b8a58c70a9dedc502719c05c924fbce0f4431998d473535fc256d504db8c766",
+  "r6/molecule.js": "0408416a78c2f2948d3127619a35da788a83fe64c4f50f0d43c34e31bfc5fc8b",
+  "r6/notes.js": "ce22db166846c3aabd208c6a595d85b7daed1c220e085ff662ce1c4a265e8cd3",
+  "r6/readout.js": "775e60cf2a98dbd4b4165599f45dba46d681236c20c43844937ddeb5744e6075",
+  "r6/score.js": "f8fd31d139b35362f2aca1e4c63f2a796b81cdb4314e0d571e67544c2d1bb12c",
+  "r6/witness.js": "34a0ab53f9923cfd2a10e6fc30ddf4722c34b24968903d5e3ce1aa7a649d49a1",
   "receptor/index.html": "1bab606cd9467aa0ba4916b705cbad15c300520228f7c86c16ce82e3eb7cc3ca",
-  "score/index.html": "9438aa43f35cb60a06b5ab64703566c7189df20563d68d62e4d4f18c21ea51dc"
+  "score/index.html": "9438aa43f35cb60a06b5ab64703566c7189df20563d68d62e4d4f18c21ea51dc",
+  "second/index.html": "f77bdd1c2e6dd522d842fae5dc2ea9325962c1d122eebc0c00ab78cc4ca1c9b0"
  }
 }

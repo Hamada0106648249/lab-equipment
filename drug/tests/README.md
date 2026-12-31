@@ -44,7 +44,20 @@ They read the page's state to judge the result and never call the page's own met
     python3 run_r5.py --layers --mutate four-texts       # four texts at once
     python3 run_r5.py --layers --mutate no-warmth        # the first move has to wait for the shaders
     python3 run_r5.py --layers --mutate old-eye-move     # the fault of M2.4 in the new part: only on the way, only away from the middle. The faults of R2 to R4 work here too
-    python3 cost.py                                      # the drawing work of /score/ and /membrane/ at the same places. python3 cost.py membrane arrive compares the last two
+    python3 run_r6.py --layers                           # the second molecule, /drug/second/. It takes --start and --fault too
+    python3 run_r6.py --layers --stop --mutate only-one  # a fault put in on purpose. --stop ends the run at the first check that fails
+    python3 run_r6.py --layers --stop --mutate one-home  # every molecule goes back to the stand of the first one
+    python3 run_r6.py --layers --stop --mutate drags-other     # letting go of one moves the other
+    python3 run_r6.py --layers --stop --mutate drifts    # it creeps in the hand, a thousandth of a millimetre in each frame
+    python3 run_r6.py --layers --stop --mutate false-rmsd      # an RMSD for the molecule that has no crystal pose
+    python3 run_r6.py --layers --stop --mutate wrong-atom      # the distance of bisoprolol from the carbon beside its nitrogen
+    python3 run_r6.py --layers --stop --mutate late-name       # the readout keeps the name of the molecule before for some frames
+    python3 run_r6.py --layers --stop --mutate first-wins      # the readout is about the first molecule taken, not the last
+    python3 run_r6.py --layers --stop --mutate snaps           # bisoprolol does not stay quite where it is let go
+    python3 run_r6.py --layers --stop --mutate same-colour     # both molecules in one colour
+    python3 run_r6.py --layers --stop --mutate ghost-goal      # the white model of carazolol stands there while bisoprolol is placed
+    python3 run_r6.py --layers --stop --mutate old-eye-second --start 0.5,1.65,0.4,0.9   # the fault of M2.4 in the new module. The faults of R2 to R5 work here too
+    python3 cost.py                                      # the drawing work of /score/ and /membrane/ at the same places. python3 cost.py arrive second compares the last two
     python3 lipid.py                                     # builds the lipid shapes again and rewrites data/lipid.json
 
 Why build M2.4 passed here and failed on the headset: `m2/mol.js` called `getWorldPosition()` on the eye camera while
@@ -75,6 +88,16 @@ and it reads the bar letter by letter from what is sent to the graphics chip. Ev
 it took, whether he was turned or lifted, whether the line was there. `metres` measures what belongs to his body at both sizes:
 walking, reach, the ring for a jump, the panel, the near and far planes. `places` goes down from five places in the room, `holding`
 with full hands. In `down`, the first move, every frame is drawn, and no shader may have to be built on the way.
+
+`run_r6.py` keeps every check of `run_r5.py` and adds the two molecules. Both files are read again by the test: 22 atoms, 23 atoms and
+the bonds that `data/bisoprolol.pdb` writes down. `oneEach` holds one in each hand for ten seconds, with trembling hands that cross, both
+ways round, and measures on every frame which hand has which molecule and how far it has slipped. `placePair` compares what is sent to the
+graphics chip for each eye with the place that the files give, on the stands, in the pocket and at 12 moments of the move. `seenPair` looks
+for the colour of every visible carbon atom in the picture of each eye. `numbersSecond` works out the numbers of bisoprolol from the two
+files. Over all frames of the run the test keeps its own account of whose numbers have to stand on the readout, and that bisoprolol never
+has an RMSD. Each of the eight boxes of the device check is judged by a check of its own: `names` for the name and the note of bisoprolol,
+`whose` for carazolol in the pocket, `stays` for bisoprolol in the pocket, `oneEach` for one in each hand and back on their own stands,
+`move` for the stick and the turn, `frames` for the ten seconds. At the end of a run the runner prints which of the eight have ticked.
 
 `cost.js` counts how often the shaders run for one frame of both eyes, with the page's own shapes, order and depth test, at
 the size of the headset's picture. The flat squares of R1.0 to R3.0 compute their own depth, so each of them costs its whole
