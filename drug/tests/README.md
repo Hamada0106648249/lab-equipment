@@ -57,6 +57,12 @@ They read the page's state to judge the result and never call the page's own met
     python3 run_r6.py --layers --stop --mutate same-colour     # both molecules in one colour
     python3 run_r6.py --layers --stop --mutate ghost-goal      # the white model of carazolol stands there while bisoprolol is placed
     python3 run_r6.py --layers --stop --mutate old-eye-second --start 0.5,1.65,0.4,0.9   # the fault of M2.4 in the new module. The faults of R2 to R5 work here too
+    python3 run_r7.py --layers                           # the results board, /drug/board/, 87 checks. It takes --start, --fault, --stop and --mutate too
+    python3 run_r8.py --layers                           # the tablet and its surface, /drug/tablet/, 48 checks. It takes --start and --fault too
+    python3 run_r8.py --board --layers                   # the 87 checks of R7.0, unchanged, on the page they were written for
+    python3 run_r8.py --list                             # the names of its checks, and of the 35 faults that can be put back
+    python3 run_r8.py --layers --stop --mutate takes-solid     # one of them: a molecule that is still in the solid can be taken. Every such run must fail
+    python3 pack.py                                      # the drawn packing of the solid: writes data/packing.json again, from data/bisoprolol.pdb and three contact distances
     python3 cost.py                                      # the drawing work of /score/ and /membrane/ at the same places. python3 cost.py arrive second compares the last two
     python3 lipid.py                                     # builds the lipid shapes again and rewrites data/lipid.json
 
@@ -98,6 +104,18 @@ files. Over all frames of the run the test keeps its own account of whose number
 has an RMSD. Each of the eight boxes of the device check is judged by a check of its own: `names` for the name and the note of bisoprolol,
 `whose` for carazolol in the pocket, `stays` for bisoprolol in the pocket, `oneEach` for one in each hand and back on their own stands,
 `move` for the stick and the turn, `frames` for the ten seconds. At the end of a run the runner prints which of the eight have ticked.
+
+`run_r8.py` is for a page without a receptor, so the checks of R7.0 cannot run on it. They go on running on `/drug/board/`, with `--board`.
+Those that mean something here are in `suite_r8.js` too, under the names they had: `human`, `down`, `wristSmall`, `wristBig`, `place`, `placeMove`,
+`metres`, `places`, `holding`, `hands`, `aside`, `three` and so on. New are the ones about the molecules. `atoms` compares every atom that is drawn,
+in the solid and of the molecules that have come off, with `data/bisoprolol.pdb`, to the micrometre, and looks for mirror images. `geometry` and `seenJoin`
+ask whether the picture of the surface begins exactly where the drawn molecules end. `handover` looks at the frame in which a molecule leaves the
+solid: it has to start where it stood, in the same light, and its place has to be empty in the same frame. `take`, `twoHands` and `oneEach` take
+molecules while they drift, from afar and near by, and measure every frame for a jump; `stuck` tries to take what is still in the solid. `longrun`
+stays at the surface for twenty minutes of the test's clock, with the list of what can be taken, the number in flight and the speed of each molecule
+watched on every frame. `wording` reads every text that was ever written on a screen of the page. `cost` counts the drawing work with twelve molecules
+in flight; the first pass of `r8/look.js`, which writes no colour, is counted with the tunnel. Where a check needs no picture, the emulator does not
+copy the empty ones either (`DARK` in the runner), which makes a run ten times as fast. A run with `--mutate` makes only the checks that have to notice.
 
 `cost.js` counts how often the shaders run for one frame of both eyes, with the page's own shapes, order and depth test, at
 the size of the headset's picture. The flat squares of R1.0 to R3.0 compute their own depth, so each of them costs its whole
