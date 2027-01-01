@@ -62,6 +62,10 @@ They read the page's state to judge the result and never call the page's own met
     python3 run_r8.py --board --layers                   # the 87 checks of R7.0, unchanged, on the page they were written for
     python3 run_r8.py --list                             # the names of its checks, and of the 35 faults that can be put back
     python3 run_r8.py --layers --stop --mutate takes-solid     # one of them: a molecule that is still in the solid can be taken. Every such run must fail
+    python3 run_r9.py --layers                           # the signal, /drug/signal/, 113 checks: the 87 of R7.0 and 26 of its own. It takes --start and --fault too
+    python3 run_r9.py --list                             # the names of its checks, and of the 78 faults that can be put back, each with the checks that have to notice it
+    python3 run_r9.py --layers --stop --mutate too-soon  # one of them: the receptor begins to change before adrenaline has bound. Every such run must fail
+    python3 shape.py                                     # the active shape, which is INVENTED: writes data/active_invented.json again, from data/b1ar.pdb and one rule. python3 shape.py check measures it
     python3 pack.py                                      # the drawn packing of the solid: writes data/packing.json again, from data/bisoprolol.pdb and three contact distances
     python3 cost.py                                      # the drawing work of /score/ and /membrane/ at the same places. python3 cost.py arrive second compares the last two
     python3 lipid.py                                     # builds the lipid shapes again and rewrites data/lipid.json
@@ -116,6 +120,21 @@ stays at the surface for twenty minutes of the test's clock, with the list of wh
 watched on every frame. `wording` reads every text that was ever written on a screen of the page. `cost` counts the drawing work with twelve molecules
 in flight; the first pass of `r8/look.js`, which writes no colour, is counted with the tunnel. Where a check needs no picture, the emulator does not
 copy the empty ones either (`DARK` in the runner), which makes a run ten times as fast. A run with `--mutate` makes only the checks that have to notice.
+
+`run_r9.py` keeps every check of `run_r7.py`. `suite_r6.js` and `suite_r7.js` are served as they are, with the changes that `SUITE6` and `SUITE7` list, each
+with its reason: the panel of this page has other boxes, and the drawn things under the membrane can stand between a hand and what a check points at.
+The new checks put the drawing together by themselves, the way the shader does: both places of every atom, and the one number that says how far the
+drawing has gone between them. `drawnPose` compares adrenaline with `data/adrenaline_docked.pdb`, atom for atom and bond for bond, and watches on its way
+in that it passes through no atom. `distances` measures the nine distances of the docked pose from what is drawn, before the change of shape and after it,
+and the two serines that are far. `starts` has every frame of a run on a tape: the receptor may not begin before adrenaline has bound. `changes` measures
+how far the inner end of helix 6 goes, that no residue of the pocket moves, and that the places of the atoms went to the graphics chip once. `follows`
+points at atoms while they move: the laser has to end on the atom where it is in that very frame, and the name has to be right. `cascade` reads the order
+of the steps from the drawn bodies, and the heartbeat from the drawn beat. `blocked` puts carazolol once and bisoprolol twice into the pocket and then
+lets adrenaline in: on every frame the number that moves the atoms has to be 0 and every body of the cascade at its place, while the heart beats on.
+`placeBefore`, `placeDuring` and `placeAfter` look at the place of everything in both eyes, `costRun` at the drawing work at the same three moments.
+`runFrames` is box 8: only real seconds at 72 frames in which the receptor changes its shape may count. `wording` reads every text that was ever written
+on the page or on a screen: the active shape has to be called an illustration, the cascade drawn, and no energy, time, rate or concentration may stand
+there, nor the docking score of adrenaline. Beside the scores of the two blockers it would read as "adrenaline binds worst", which is false.
 
 `cost.js` counts how often the shaders run for one frame of both eyes, with the page's own shapes, order and depth test, at
 the size of the headset's picture. The flat squares of R1.0 to R3.0 compute their own depth, so each of them costs its whole
