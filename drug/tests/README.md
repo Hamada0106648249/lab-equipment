@@ -65,6 +65,10 @@ They read the page's state to judge the result and never call the page's own met
     python3 run_r9.py --layers                           # the signal, /drug/signal/, 113 checks: the 87 of R7.0 and 26 of its own. It takes --start and --fault too
     python3 run_r9.py --list                             # the names of its checks, and of the 78 faults that can be put back, each with the checks that have to notice it
     python3 run_r9.py --layers --stop --mutate too-soon  # one of them: the receptor begins to change before adrenaline has bound. Every such run must fail
+    python3 run_r10.py --layers                          # the wall of the gut, /drug/absorb/, 59 checks: the 48 of R8.0 and 11 of its own. It takes --start and --fault too
+    python3 run_r10.py --tablet --layers                 # the 48 checks of R8.0, unchanged, on the page they were written for
+    python3 run_r10.py --list                            # the names of its checks, and of the 58 faults that can be put back. old-eye needs --start 0.5,1.65,0.4,0.9 to be seen
+    python3 run_r10.py --layers --stop --mutate gap      # one of them: a hand carries a molecule round the cut and not through the sheet. Every such run must fail
     python3 shape.py                                     # the active shape, which is INVENTED: writes data/active_invented.json again, from data/b1ar.pdb and one rule. python3 shape.py check measures it
     python3 pack.py                                      # the drawn packing of the solid: writes data/packing.json again, from data/bisoprolol.pdb and three contact distances
     python3 cost.py                                      # the drawing work of /score/ and /membrane/ at the same places. python3 cost.py arrive second compares the last two
@@ -135,6 +139,20 @@ lets adrenaline in: on every frame the number that moves the atoms has to be 0 a
 `runFrames` is box 8: only real seconds at 72 frames in which the receptor changes its shape may count. `wording` reads every text that was ever written
 on the page or on a screen: the active shape has to be called an illustration, the cascade drawn, and no energy, time, rate or concentration may stand
 there, nor the docking score of adrenaline. Beside the scores of the two blockers it would read as "adrenaline binds worst", which is false.
+
+`run_r10.py` builds on R8.0, not on R9.0. All 48 checks of `run_r8.py` are in `suite_r10.js` under the names they had, turned from the tablet to the wall
+of the gut: `takeTablet`, for example, asks here that nothing at human size can be taken. The wall is the sheet of `r4/bilayer.js`, which is not changed.
+What this page adds to it is in `r10/wall.js`, and it is done while the page runs: the sheet stands upright, a picture tells the shader how far each lipid
+stands aside, the atoms nearest to his eyes are drawn first from whichever side he looks, and close to a face the heads are drawn atom by atom. `bilayer`
+compares every ball in every mesh, in every order, with `data/lipid.json` and the net, and measures the distance between the phosphates, the greasy belt
+and the area of a lipid against `data/pocket.json`. `geometry` asks from nine places that every lipid is drawn once. `molecules` compares each molecule
+with its file in all seven states it can be in, also in a hand in the middle of the wall. `path` follows three crossings on every frame: headgroups, tails,
+headgroups, no jump, no standstill, and behind the cut all the way. `push` takes molecules through by hand and lets go on both sides, `inside` lets go at
+eight depths, and `gaps` tries to get one round the cut: by hand, with a jump of the hand, walking, turning, jumping, with both hands, and by throwing. On
+every frame of every run the test also keeps its own account (`watchLoose`): before the cut, where the wall goes on although it is not drawn, no middle of a
+molecule may ever be between the two faces. `boxes` asks that boxes 5 and 6 do not tick for something that only looks like it. `flight` and `longrun` count
+the molecules in flight, `costCrossing` the drawing work with as many of them in the wall as there can be. The limits of the cost checks are the highest
+numbers of the pages before, which ran at 70 to 72 fps on the headset.
 
 `cost.js` counts how often the shaders run for one frame of both eyes, with the page's own shapes, order and depth test, at
 the size of the headset's picture. The flat squares of R1.0 to R3.0 compute their own depth, so each of them costs its whole
