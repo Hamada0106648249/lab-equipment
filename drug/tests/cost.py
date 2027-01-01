@@ -11,7 +11,7 @@ def measure(p,page):
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
     g=b.new_context(viewport={'width':1200,'height':600}).new_page(); g.set_default_timeout(900000); g.on('pageerror',lambda e: print('PAGE',str(e)[:300]))
     g.add_init_script(path='driver.js'); g.add_init_script(path=IWER)
-    g.add_init_script(KEEP+"window.xr=new IWER.XRDevice(IWER.metaQuest3,{stereoEnabled:true}); xr.installRuntime({forceInstall:true,polyfillLayers:true}); xr.position.set(0,1.65,0); Object.defineProperty(window,'M1',{configurable:true,get(){return window.R6||window.R5||window.R4||window.R3||window.R2||window.R1}});")
+    g.add_init_script(KEEP+"window.xr=new IWER.XRDevice(IWER.metaQuest3,{stereoEnabled:true}); xr.installRuntime({forceInstall:true,polyfillLayers:true}); xr.position.set(0,1.65,0); Object.defineProperty(window,'M1',{configurable:true,get(){return window.R7||window.R6||window.R5||window.R4||window.R3||window.R2||window.R1}});")
     g.add_init_script(path='cost.js'); g.goto(BASE+page+'/'); g.wait_for_function('window.READY===true',timeout=120000)
     g.evaluate("()=>{CLOCK.hz=72; CLOCK.now=performance.now(); CLOCK.manual=true; window.__kick=setInterval(()=>{ if(CLOCK.queue.size && !window.__driving) D.step(1) },4) }")
     g.click('#enter'); g.wait_for_function('M1.renderer.xr.isPresenting',timeout=60000)
